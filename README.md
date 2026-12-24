@@ -82,25 +82,29 @@ A sync is thrifty with Claude. Promotions and social mail are skipped by rule. N
 
 Every person runs their own copy. A copy shared from someone else's account cannot save your data or read your Gmail.
 
-1. **Get the files.** Download this repository (Code, then Download ZIP) and unzip it, or fork or clone it.
-2. **Ask Claude to create the artifact.** In a Claude Code session opened on the folder, say:
+1. **Open Claude and click the Code tab.** It is the `</>` icon at the top left of claude.ai.
+2. **Start a new session on this repository.** Choose `lakshmi98j-max/recruiting-tracker-artifact`, or your own fork of it. To make a fork, press Fork at the top of this page on GitHub: it copies the repository into your own GitHub account under the same name.
+3. **Paste this and send it.** Use the copy button at the top right of the box:
 
-   > Publish `index.html` and the `assets` folder from this folder as a new Claude artifact titled "Recruiting tracker". Publish only those files, not the tests, the mail script or the README. Then declare these capabilities on it: `db`, `user`, `sample`, and `mcp` with the Gmail connector limited to the tools `search_threads` and `get_thread`.
-
-   The exact declaration is:
-
-   ```json
-   {
-     "db": {},
-     "user": {},
-     "sample": {},
-     "mcp": { "servers": [{ "server": "Gmail", "tools": ["search_threads", "get_thread"] }] }
-   }
+   ```text
+   Publish index.html and the assets folder from this folder as a new Claude artifact titled "Recruiting tracker". Publish only those files, not the tests, the mail script or the README. Then declare these capabilities on it: db, user, sample, and mcp with the Gmail connector limited to the tools search_threads and get_thread.
    ```
 
-   This is the route the author used and it works. Doing the same from a plain Claude chat with the files uploaded has not been tried yet.
-3. **Open the artifact** from the link Claude gives you. It is private to you.
-4. **Press Connect my Gmail.** Claude asks for permission to use Gmail and to use Claude from the page. Allow them. If your Claude account cannot use connectors, use the link beside the button instead.
+4. **Open the link Claude gives you.** That is your tracker. It is private to you.
+5. **Press Connect my Gmail.** Claude asks for permission to use Gmail and to use Claude from the page. Allow them. If your Claude account cannot use connectors, use the link beside the button instead.
+
+For reference, the capabilities that the prompt declares are:
+
+```json
+{
+  "db": {},
+  "user": {},
+  "sample": {},
+  "mcp": { "servers": [{ "server": "Gmail", "tools": ["search_threads", "get_thread"] }] }
+}
+```
+
+This is the route the author used, and it works on an account that allows the Gmail connector. Whether it works on an organisation-managed account, such as a university one, is being tested. Doing the same from a plain Claude chat with the files uploaded has not been tried.
 
 ## Use it
 
