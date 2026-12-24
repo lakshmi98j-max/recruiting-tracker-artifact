@@ -1,0 +1,381 @@
+/* The sync card: starting a sync, choosing where mail comes from, showing
+ * progress and what the last run found. Also the rewrite-now action and
+ * "Delete my tracker data".
+ */
+(function () {
+  "use strict";
+
+  var store = window.TrackerStore;
+  var engine = window.TrackerEngine;
+  var KEY_SOURCE = "tracker.sync.source";
+  var KEY_DAYS = "tracker.sync.days";
+
+  var el = {};
+  var controller = null;
+  var chosen = false;     // has the viewer picked a mail source, now or before
+  var available = null;   // what this view can do, once probed
+  var lastLoad = null;
+
+  function byId(id) { return document.getElementById(id); }
+
+  function storageGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+
+  function storageSet(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* not kept */ } }
+
+  function app() { return window.TrackerApp; }
+
+  function setCard(state, title, detail) {
+    el.card.setAttribute("data-state", state);
+    el.title.textContent = title;
+    el.detail.textContent = detail || "";
+  }
+
+  function source() { return el.sourceFile.checked ? "file" : "connector"; }
+
+  function setSource(name) {
+    el.sourceFile.checked = name === "file";
+    el.sourceConnector.checked = name !== "file";
+    reflectSource();
+  }
+
+  function reflectSource() {
+    var file = source() === "file";
+    el.fileRow.hidden = !file;
+    el.daysLabel.hidden = file;
+  }
+
+  function openOptions(open) {
+    el.options.hidden = !open;
+    el.optionsToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function setWorking(working) {
+    el.button.hidden = working;
+    el.top.disabled = working;
+    el.stop.hidden = !working;
+    el.optionsToggle.disabled = working;
+  }
+
+  // ------------------------------------------------------------------
+  // The resting state of the card
+  // ------------------------------------------------------------------
+
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+
+  function formatDay(day) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ""));
+    if (!m) return String(day || "");
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function restingState(detail) {
+    lastLoad = detail || lastLoad || {};
+    var meta = lastLoad.meta;
+    var state = lastLoad.storeState;
+    el.storeState.textContent = state === "own" ? "Saved in your Claude account" : (state === "unreachable" ? "Saved data not reached" : "Changes to the examples are not saved");
+    if (state === "unreachable") {
+      setCard("error", "Your saved data could not be reached", "The page loaded, but the stored tracker did not answer in full. Reload the page. Nothing can be saved until it does.");
+      el.button.disabled = true;
+      el.top.disabled = true;
+      return;
+    }
+    el.button.disabled = false;
+    el.top.disabled = false;
+    if (lastLoad.examples) {
+      if (!store.canSave) {
+        var why = lastLoad.reason === "outside"
+          ? "This page is open outside Claude, so it cannot read mail or save anything. Open your own copy in Claude to use it."
+          : "This view cannot save data, so it shows examples only. Open your own copy of the page in Claude to use it with your mail.";
+        setCard("examples", "These are example people", why);
+        el.button.disabled = true;
+        el.top.disabled = true;
+        return;
+      }
+      setCard("examples", "These are example people, so you can look around",
+        "Press Sync to replace them with your own. Your mail is read, never changed, and what the sync finds is saved in your Claude account only.");
+      el.button.textContent = "Sync my mail";
+      return;
+    }
+    el.button.textContent = "Sync my mail";
+    if (meta && meta.last_summary) {
+      var c = meta.last_summary.counts || {};
+      var bits = [];
+      if (c.tracked) bits.push(plural(c.tracked, "thread") + " tracked");
+      if (c.other) bits.push(plural(c.other, "other todo"));
+      if (c.asked) bits.push(plural(c.asked, "question") + " for you");
+      if (c.left) bits.push(plural(c.left, "thread") + " still to read");
+      var when = "Last sync " + formatDay(meta.last_summary.date);
+      if (meta.last_summary.note) {
+        setCard("error", when + " stopped early", meta.last_summary.note + (bits.length ? " Before that: " + bits.join(", ") + "." : ""));
+      } else {
+        setCard("ok", when, bits.length ? bits.join(", ") + "." : "Nothing new since the sync before.");
+      }
+      renderSummary(meta.last_summary.lists, c, null);
+    } else {
+      setCard("ok", "Not synced yet", "Press Sync to read your recent mail.");
+      el.summary.hidden = true;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // What a sync found
+  // ------------------------------------------------------------------
+
+  function block(title, rows) {
+    if (!rows || !rows.length) return null;
+    var wrap = document.createElement("div");
+    wrap.className = "sum-block";
+    var h = document.createElement("h3");
+    h.textContent = title + " (" + rows.length + ")";
+    wrap.appendChild(h);
+    var ul = document.createElement("ul");
+    rows.slice(0, 8).forEach(function (row) {
+      var li = document.createElement("li");
+      var who = document.createElement("span");
+      who.className = "sum-who";
+      who.textContent = typeof row === "string" ? row : (row.who || "");
+      li.appendChild(who);
+      if (row && typeof row === "object" && row.what) {
+        var what = document.createElement("span");
+        what.className = "sum-what";
+        what.textContent = (row.who ? ": " : "") + row.what;
+        li.appendChild(what);
+      }
+      ul.appendChild(li);
+    });
+    if (rows.length > 8) {
+      var more = document.createElement("li");
+      more.className = "sum-more";
+      more.textContent = "and " + (rows.length - 8) + " more";
+      ul.appendChild(more);
+    }
+    wrap.appendChild(ul);
+    return wrap;
+  }
+
+  function renderSummary(lists, counts, shape) {
+    el.summary.textContent = "";
+    lists = lists || {};
+    var blocks = [
+      block("Who wrote", lists.who_wrote),
+      block("Reopened", lists.reopened),
+      block("Company mail", lists.company_mail),
+      block("Ask me", lists.asks),
+      block("Other todos", lists.other),
+      block("New people", lists.new_contacts)
+    ].filter(Boolean);
+    blocks.forEach(function (b) { el.summary.appendChild(b); });
+    if (counts) {
+      var line = document.createElement("div");
+      line.className = "sum-counts";
+      var parts = [plural(counts.listed || 0, "thread") + " listed", (counts.fresh || 0) + " new or changed", (counts.read || 0) + " read in full",
+        (counts.skipped || 0) + " skipped", plural(counts.claude_calls || 0, "Claude call")];
+      if (counts.drafts) parts.push(plural(counts.drafts, "follow-up draft"));
+      if (counts.left) parts.push(counts.left + " left for the next sync");
+      line.textContent = parts.join(" · ");
+      if (shape && !(counts.listed > 0)) line.textContent += " · mail answer shape: " + shape;
+      el.summary.appendChild(line);
+    }
+    el.summary.hidden = !el.summary.childNodes.length;
+  }
+
+  // ------------------------------------------------------------------
+  // Running a sync
+  // ------------------------------------------------------------------
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try { resolve(JSON.parse(String(reader.result))); }
+        catch (e) { reject(new Error("That file is not a mail file: it could not be read as JSON.")); }
+      };
+      reader.onerror = function () { reject(new Error("The file could not be read.")); };
+      reader.readAsText(file);
+    });
+  }
+
+  function startSync() {
+    if (engine.busy || el.button.disabled) return;
+    // The first time, the viewer chooses where the mail comes from.
+    if (!chosen) {
+      chosen = true;
+      openOptions(true);
+      if (available && !available.connector) setSource("file");
+      setCard("ask", "Where should your mail come from?", "Choose below, then press Sync again. You can change this later under Options.");
+      el.options.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    var from = source();
+    var days = parseInt(el.days.value, 10) || 14;
+    var filePromise = Promise.resolve(null);
+    if (from === "file") {
+      var file = el.file.files && el.file.files[0];
+      if (!file) {
+        openOptions(true);
+        setCard("ask", "Choose your mail file", "Run the mail script on your computer, then choose the mail.json file it wrote and press Sync again.");
+        return;
+      }
+      filePromise = readFile(file);
+    }
+    storageSet(KEY_SOURCE, from);
+    storageSet(KEY_DAYS, String(days));
+    controller = new AbortController();
+    setWorking(true);
+    openOptions(false);
+    el.summary.hidden = true;
+    setCard("working", "Syncing", "Getting ready");
+    filePromise.then(function (payload) {
+      return engine.sync({
+        source: from,
+        file: payload,
+        days: days,
+        signal: controller.signal,
+        onProgress: function (text) { setCard("working", "Syncing", text); }
+      });
+    }).then(function (result) {
+      setWorking(false);
+      if (from === "file") el.file.value = "";
+      return app().reload().then(function () {
+        renderSummary(result.lists, result.counts, result.shape);
+        if (result.counts.listed === 0) {
+          setCard("ok", "No mail found", from === "file" ? "The mail file held no threads." : "Gmail returned no threads for that period. If that is wrong, the details below show what came back.");
+        }
+      });
+    }).catch(function (err) {
+      setWorking(false);
+      var partial = err && err.partial;
+      var message = err && err.message ? err.message : String(err);
+      return app().reload().then(function () {
+        setCard(err && err.code === "cancelled" ? "ok" : "error", err && err.code === "cancelled" ? "Sync stopped" : "The sync did not finish", message);
+        if (partial && partial.lists) renderSummary(partial.lists, partial.counts, partial.shape);
+      });
+    });
+  }
+
+  function stopSync() {
+    if (controller) controller.abort();
+    setCard("working", "Stopping", "Saving what was finished");
+  }
+
+  // A rewrite request is fulfilled straight away.
+  function onRewrite(event) {
+    var id = event.detail && event.detail.id;
+    if (!id) return;
+    engine.redraft(id).then(function () {
+      return app().reload().then(function () { app().toast("The draft is rewritten."); });
+    }).catch(function (err) {
+      app().toast((err && err.message ? err.message : String(err)) + " The request is kept and your next sync will try again.", true);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Delete my tracker data
+  // ------------------------------------------------------------------
+
+  function deleteEverything() {
+    el.deleteYes.disabled = true;
+    store.deleteAll().then(function () {
+      el.deleteConfirm.hidden = true;
+      el.deleteYes.disabled = false;
+      return app().reload();
+    }).then(function () {
+      app().toast("Everything saved here is deleted.");
+    }).catch(function (err) {
+      el.deleteYes.disabled = false;
+      app().toast(err && err.message ? err.message : String(err), true);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Startup
+  // ------------------------------------------------------------------
+
+  function init() {
+    el.card = byId("sync-card");
+    el.title = byId("sync-title");
+    el.detail = byId("sync-detail");
+    el.button = byId("sync-button");
+    el.top = byId("sync-top");
+    el.stop = byId("sync-stop");
+    el.options = byId("sync-options");
+    el.optionsToggle = byId("sync-options-toggle");
+    el.sourceConnector = byId("source-connector");
+    el.sourceFile = byId("source-file");
+    el.connectorNote = byId("source-connector-note");
+    el.days = byId("sync-days");
+    el.daysLabel = byId("sync-days-label");
+    el.fileRow = byId("sync-file-row");
+    el.file = byId("sync-file");
+    el.summary = byId("sync-summary");
+    el.storeState = byId("store-state");
+    el.deleteData = byId("delete-data");
+    el.deleteConfirm = byId("delete-confirm");
+    el.deleteYes = byId("delete-yes");
+    el.deleteNo = byId("delete-no");
+
+    var savedSource = storageGet(KEY_SOURCE);
+    var savedDays = storageGet(KEY_DAYS);
+    if (savedSource === "file" || savedSource === "connector") { chosen = true; setSource(savedSource); }
+    if (savedDays && /^(3|7|14|30)$/.test(savedDays)) el.days.value = savedDays;
+    reflectSource();
+
+    el.button.addEventListener("click", startSync);
+    el.top.addEventListener("click", function () {
+      el.card.scrollIntoView({ block: "nearest" });
+      startSync();
+    });
+    el.stop.addEventListener("click", stopSync);
+    el.optionsToggle.addEventListener("click", function () { openOptions(el.options.hidden); });
+    el.sourceConnector.addEventListener("change", function () { chosen = true; reflectSource(); });
+    el.sourceFile.addEventListener("change", function () { chosen = true; reflectSource(); });
+    el.options.addEventListener("submit", function (event) { event.preventDefault(); });
+    el.deleteData.addEventListener("click", function () { el.deleteConfirm.hidden = false; });
+    el.deleteNo.addEventListener("click", function () { el.deleteConfirm.hidden = true; });
+    el.deleteYes.addEventListener("click", deleteEverything);
+
+    document.addEventListener("tracker:loaded", function (event) {
+      var detail = event.detail || {};
+      // A source used on another device is remembered with the data.
+      if (!chosen && detail.meta && (detail.meta.source === "file" || detail.meta.source === "connector")) {
+        chosen = true;
+        setSource(detail.meta.source);
+        if (detail.meta.days && /^(3|7|14|30)$/.test(String(detail.meta.days))) el.days.value = String(detail.meta.days);
+      }
+      el.deleteData.hidden = detail.storeState !== "own";
+      if (!engine.busy) restingState(detail);
+    });
+    document.addEventListener("tracker:rewrite", onRewrite);
+    // The data may have loaded before this script was ready to hear about it.
+    if (app() && app().loaded) document.dispatchEvent(new CustomEvent("tracker:loaded", { detail: app().loaded }));
+
+    // What this view offers, asked without prompting the viewer for anything.
+    engine.probe().then(function (found) {
+      available = found;
+      if (found.inside && !found.connector) {
+        el.sourceConnector.disabled = true;
+        el.connectorNote.textContent = "Not available here: your Claude account has no Gmail connector for this page. Use a mail file, or add the Gmail connector in Claude's settings and reload.";
+        if (!chosen || source() === "connector") setSource("file");
+      }
+    });
+
+    // Keep the open section and person across a new version of the page.
+    var hot = window.claude && window.claude.hot;
+    if (hot && typeof hot.snapshot === "function") {
+      try { hot.snapshot(function () { return app().snapshot(); }); } catch (e) { /* optional */ }
+    }
+    if (hot && typeof hot.ready === "function") {
+      try {
+        hot.ready(function (saved) {
+          document.addEventListener("tracker:loaded", function restoreOnce() {
+            document.removeEventListener("tracker:loaded", restoreOnce);
+            app().restore(saved);
+          });
+        });
+      } catch (e) { /* optional */ }
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

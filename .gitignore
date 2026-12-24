@@ -1,0 +1,14 @@
+# Your Gmail address and app password for the mail script. Never commit these.
+.env
+.env.*
+!.env.example
+
+# The mail the script pulled. It holds the text of your email.
+mail.json
+mail-script/mail.json
+
+# Python and editor noise
+__pycache__/
+*.py[cod]
+.DS_Store
+node_modules/

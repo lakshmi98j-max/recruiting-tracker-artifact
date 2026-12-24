@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Recruiting tracker</title>
+  <meta name="claude:search" content="A job-search tracker that reads your recruiting email and keeps a list of the people you are talking to. You press Sync, then see who is waiting on your reply, who needs a follow-up, draft replies to copy, and todos. It looks like a clean contact manager with company cards, a people table and a side panel per person. Also called a recruiting CRM or networking tracker.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <h1>Recruiting</h1>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button class="tab" type="button" role="tab" id="tab-companies" data-tab="companies" aria-selected="true" aria-controls="view-companies">Companies</button>
+        <button class="tab" type="button" role="tab" id="tab-people" data-tab="people" aria-selected="false" aria-controls="view-people">People</button>
+        <button class="tab" type="button" role="tab" id="tab-todos" data-tab="todos" aria-selected="false" aria-controls="view-todos">Todos <span class="tab-count" id="todos-open-count" hidden></span></button>
+        <button class="tab" type="button" role="tab" id="tab-other" data-tab="other" aria-selected="false" aria-controls="view-other">Other todos <span class="tab-count" id="other-open-count" hidden></span></button>
+        <button class="tab" type="button" role="tab" id="tab-ask" data-tab="ask" aria-selected="false" aria-controls="view-ask">Ask me <span class="tab-count tab-count-ask" id="ask-open-count" hidden></span></button>
+      </nav>
+      <div class="topbar-actions">
+        <input type="search" id="people-search" class="top-search" placeholder="Search people and companies" autocomplete="off" aria-label="Search people and companies">
+        <button class="btn btn-small btn-primary" type="button" id="sync-top">Sync</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <section class="sync-card" id="sync-card" aria-label="Mail sync">
+      <div class="sync-row">
+        <div class="sync-text">
+          <strong id="sync-title">Loading your tracker</strong>
+          <p id="sync-detail"></p>
+        </div>
+        <div class="sync-actions">
+          <button class="btn btn-small btn-quiet" type="button" id="sync-options-toggle" aria-expanded="false" aria-controls="sync-options">Options</button>
+          <button class="btn btn-small btn-primary" type="button" id="sync-button">Sync my mail</button>
+          <button class="btn btn-small" type="button" id="sync-stop" hidden>Stop</button>
+        </div>
+      </div>
+      <form class="sync-options" id="sync-options" hidden novalidate>
+        <fieldset class="sync-source">
+          <legend>Where your mail comes from</legend>
+          <label class="choice" for="source-connector">
+            <input type="radio" name="source" id="source-connector" value="connector" checked>
+            <span><strong>My Gmail connector</strong><span class="choice-note" id="source-connector-note">Claude reads your mailbox through the Gmail connector on your account. Read only.</span></span>
+          </label>
+          <label class="choice" for="source-file">
+            <input type="radio" name="source" id="source-file" value="file">
+            <span><strong>A mail file from my computer</strong><span class="choice-note">For accounts that cannot use connectors. A small script on your computer signs in with your Gmail address and an app password and writes one file. The password stays on your computer and never reaches this page.</span></span>
+          </label>
+        </fieldset>
+        <div class="sync-fields">
+          <label id="sync-days-label" for="sync-days">Look back
+            <select id="sync-days">
+              <option value="3">3 days</option>
+              <option value="7">7 days</option>
+              <option value="14" selected>14 days</option>
+              <option value="30">30 days</option>
+            </select>
+          </label>
+          <div id="sync-file-row" hidden>
+            <label for="sync-file">Mail file
+              <input type="file" id="sync-file" accept=".json,application/json">
+            </label>
+            <p class="details-note">In the folder you downloaded, run <code>python3 mail-script/gmail_sync.py</code>, then choose the <code>mail.json</code> file it writes. The README has the two-minute setup.</p>
+          </div>
+        </div>
+      </form>
+      <div class="sync-summary" id="sync-summary" hidden></div>
+    </section>
+
+    <div id="view-companies" class="view" role="tabpanel" aria-labelledby="tab-companies">
+      <div class="filters" role="tablist" aria-label="Show" id="company-filters">
+        <button type="button" class="seg" role="tab" data-filter="active" aria-selected="true">All active <span class="seg-count" data-fcount="active">0</span></button>
+        <button type="button" class="seg" role="tab" data-filter="reply" aria-selected="false">To reply <span class="seg-count" data-fcount="reply">0</span></button>
+        <button type="button" class="seg" role="tab" data-filter="follow" aria-selected="false">Follow-up due <span class="seg-count" data-fcount="follow">0</span></button>
+        <button type="button" class="seg" role="tab" data-filter="calls" aria-selected="false">Calls <span class="seg-count" data-fcount="calls">0</span></button>
+        <button type="button" class="seg seg-quiet" role="tab" data-filter="closed" aria-selected="false">Closed <span class="seg-count" data-fcount="closed">0</span></button>
+      </div>
+      <div class="companies" id="companies"></div>
+      <p id="companies-empty" class="empty" hidden>No one matches.</p>
+    </div>
+
+    <div id="view-people" class="view" role="tabpanel" aria-labelledby="tab-people" hidden>
+    <section class="panel" id="people-panel" aria-labelledby="people-heading">
+      <div class="panel-head">
+        <h2 id="people-heading">People <span class="count" id="people-count"></span></h2>
+        <div class="controls">
+          <button type="button" class="chip chip-filter" id="people-stage-chip" hidden></button>
+        </div>
+      </div>
+      <div class="segments" role="tablist" aria-label="People groups" id="people-groups">
+        <button type="button" class="seg" role="tab" data-group="needs_reply" aria-selected="true">Needs my reply <span class="seg-count" data-count="needs_reply">0</span></button>
+        <button type="button" class="seg" role="tab" data-group="no_reply" aria-selected="false">No reply yet <span class="seg-count" data-count="no_reply">0</span></button>
+        <button type="button" class="seg" role="tab" data-group="in_conversation" aria-selected="false">In conversation <span class="seg-count" data-count="in_conversation">0</span></button>
+        <button type="button" class="seg seg-quiet" role="tab" data-group="closed" aria-selected="false">Closed <span class="seg-count" data-count="closed">0</span></button>
+        <button type="button" class="seg seg-quiet" role="tab" data-group="all" aria-selected="false">All <span class="seg-count" data-count="all">0</span></button>
+      </div>
+      <p class="panel-note" id="people-group-note"></p>
+      <div class="table-wrap">
+        <table id="people-table">
+          <thead>
+            <tr>
+              <th scope="col">Person</th>
+              <th scope="col">Status</th>
+              <th scope="col">Next action</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="people-body"></tbody>
+        </table>
+      </div>
+      <p id="people-empty" class="empty" hidden>No contacts match these filters.</p>
+    </section>
+    </div>
+
+    <div id="view-todos" class="view" role="tabpanel" aria-labelledby="tab-todos" hidden>
+    <section class="panel" id="todos-panel" aria-labelledby="todos-heading">
+      <div class="panel-head">
+        <h2 id="todos-heading">Todos <span class="count" id="todo-count"></span></h2>
+        <div class="controls">
+          <label>Status
+            <select id="todo-status">
+              <option value="open" selected>Open</option>
+              <option value="done">Done</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+          <label>Priority
+            <select id="todo-priority">
+              <option value="all" selected>All</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label class="switch" title="Todos linked to a person repeat that person's next action in the People list, so they are hidden here unless you switch them on. Your own todos always show.">
+            <input type="checkbox" id="todo-show-linked"> Show all
+          </label>
+          <button class="btn btn-small" type="button" id="add-todo-toggle" data-action="toggle-add" aria-expanded="false" aria-controls="add-todo-form">Add todo</button>
+        </div>
+      </div>
+      <form id="add-todo-form" class="add-todo-form" data-kind="recruiting" hidden novalidate>
+        <label class="grow">Title
+          <input type="text" id="add-todo-title" name="title" maxlength="200" placeholder="Something you need to do that did not come from an email" autocomplete="off" required>
+        </label>
+        <label>Priority
+          <select id="add-todo-priority" name="priority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </label>
+        <label>Due
+          <input type="date" id="add-todo-due" name="due">
+        </label>
+        <label class="grow">Person
+          <select id="add-todo-contact" name="contact_id"><option value="">No one in particular</option></select>
+        </label>
+        <label class="full">Notes
+          <textarea id="add-todo-notes" name="notes" rows="2" maxlength="1000" placeholder="Optional"></textarea>
+        </label>
+        <div class="add-todo-actions">
+          <button type="button" class="btn btn-small btn-quiet" id="add-todo-cancel" data-action="cancel-add">Cancel</button>
+          <button type="submit" class="btn btn-small btn-primary">Add todo</button>
+        </div>
+        <p class="details-note full">Saved as yours. A sync reads it but never changes or closes it.</p>
+      </form>
+      <p class="panel-note" id="todo-hidden-note" hidden></p>
+      <ul id="todo-list" class="todo-list" data-kind="recruiting"></ul>
+      <p id="todo-empty" class="empty" hidden>No todos match these filters.</p>
+    </section>
+
+    <details class="panel mail-panel" id="mail-panel" hidden>
+      <summary class="mail-summary">
+        <span class="mail-title">Company mail <span class="count" id="mail-count"></span></span>
+        <span class="mail-hint">Recruiting inboxes and automated senders. They are not people, so they stay out of People. Anything to do about them is a todo above.</span>
+      </summary>
+      <div id="mail-list" class="mail-list"></div>
+    </details>
+    </div>
+
+    <div id="view-other" class="view" role="tabpanel" aria-labelledby="tab-other" hidden>
+      <section class="tiles" aria-label="Other todos summary">
+        <button class="tile" type="button" data-tile="other-open" title="Show open other todos">
+          <span class="tile-value" id="tile-other-open">0</span>
+          <span class="tile-label">Open</span>
+        </button>
+        <button class="tile tile-high" type="button" data-tile="other-overdue" title="Show overdue other todos">
+          <span class="tile-value" id="tile-other-overdue">0</span>
+          <span class="tile-label">Overdue</span>
+        </button>
+        <button class="tile tile-follow" type="button" data-tile="other-week" title="Show other todos due in the next 7 days">
+          <span class="tile-value" id="tile-other-week">0</span>
+          <span class="tile-label">Due this week</span>
+        </button>
+        <button class="tile tile-await" type="button" data-tile="other-high" title="Show open high priority other todos">
+          <span class="tile-value" id="tile-other-high">0</span>
+          <span class="tile-label">High priority</span>
+        </button>
+      </section>
+
+      <section class="panel" id="other-panel" aria-labelledby="other-heading">
+        <div class="panel-head">
+          <h2 id="other-heading">Other todos <span class="count" id="other-count"></span></h2>
+          <div class="controls">
+            <label>Status
+              <select id="other-status">
+                <option value="open" selected>Open</option>
+                <option value="done">Done</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+            <label>Priority
+              <select id="other-priority">
+                <option value="all" selected>All</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+            <label>Category
+              <select id="other-category">
+                <option value="all" selected>All</option>
+              </select>
+            </label>
+            <button class="btn btn-small" type="button" id="add-other-toggle" data-action="toggle-add" aria-expanded="false" aria-controls="add-other-form">Add todo</button>
+          </div>
+        </div>
+        <p class="panel-note">Everything a sync finds in your mail that is not recruiting: bills, school deadlines, forms, appointments, things to pick up. Each one links to the email it came from.</p>
+        <form id="add-other-form" class="add-todo-form" data-kind="other" hidden novalidate>
+          <label class="grow">Title
+            <input type="text" name="title" maxlength="200" placeholder="Pay the electricity bill, submit the housing form, ..." autocomplete="off" required>
+          </label>
+          <label>Priority
+            <select name="priority">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label>Due
+            <input type="date" name="due">
+          </label>
+          <label>Category
+            <select name="category" id="add-other-category"></select>
+          </label>
+          <label class="full">Notes
+            <textarea name="notes" rows="2" maxlength="1000" placeholder="Optional"></textarea>
+          </label>
+          <div class="add-todo-actions">
+            <button type="button" class="btn btn-small btn-quiet" data-action="cancel-add">Cancel</button>
+            <button type="submit" class="btn btn-small btn-primary">Add todo</button>
+          </div>
+          <p class="details-note full">Saved as yours. A sync reads it but never changes or closes it.</p>
+        </form>
+        <ul id="other-list" class="todo-list" data-kind="other"></ul>
+        <p id="other-empty" class="empty" hidden>No other todos match these filters.</p>
+        <p id="other-missing" class="empty" hidden></p>
+      </section>
+    </div>
+
+    <div id="view-ask" class="view" role="tabpanel" aria-labelledby="tab-ask" hidden>
+      <section class="panel" id="ask-panel" aria-labelledby="ask-heading">
+        <div class="panel-head">
+          <h2 id="ask-heading">Ask me <span class="count" id="ask-count"></span></h2>
+          <div class="controls">
+            <label>Show
+              <select id="ask-status">
+                <option value="open" selected>Waiting for me</option>
+                <option value="answered">Answered, next sync acts</option>
+                <option value="resolved">Resolved</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p class="panel-note">Emails the sync was not sure about. Answer here and your next sync acts on it: a tracked person becomes a contact and every later email from them is picked up; not recruiting is remembered and never asked again; an Other todo lands on that tab.</p>
+        <ul id="ask-list" class="todo-list"></ul>
+        <p id="ask-empty" class="empty" hidden>Nothing to answer.</p>
+        <p id="ask-missing" class="empty" hidden></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap foot">
+    <p><span id="meta">Loading data...</span> <span class="foot-sep">&middot;</span> <span id="store-state"></span></p>
+    <details class="about" id="about">
+      <summary>How this works and where your data lives</summary>
+      <ul>
+        <li>Sync reads your recent mail and never sends, replies, labels, archives or deletes anything.</li>
+        <li>Claude, on your own account, reads the mail to tell recruiting from the rest and to write drafts. The stages, priorities and follow-up timing are fixed rules in this page.</li>
+        <li>What is saved is the tracker: names, addresses, a short excerpt of the latest message, drafts, todos and your notes. Full emails are not stored.</li>
+        <li>It is saved in your own copy of this page, in your Claude account. The page cannot send it anywhere else.</li>
+        <li>Nothing runs in the background. Mail is read only when you press Sync.</li>
+      </ul>
+      <div class="danger-row">
+        <button class="btn btn-small btn-quiet" type="button" id="delete-data">Delete my tracker data</button>
+        <span id="delete-confirm" hidden>This removes every person, todo and note saved here. It cannot be undone.
+          <button class="btn btn-small btn-danger" type="button" id="delete-yes">Delete everything</button>
+          <button class="btn btn-small btn-quiet" type="button" id="delete-no">Keep it</button>
+        </span>
+      </div>
+    </details>
+  </footer>
+
+  <aside id="drawer" class="drawer" hidden>
+    <div class="drawer-backdrop" id="drawer-backdrop"></div>
+    <div class="drawer-panel" id="drawer-panel" role="dialog" aria-label="Person"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/store.js"></script>
+  <script src="assets/rules.js"></script>
+  <script src="assets/engine.js"></script>
+  <script src="assets/app.js"></script>
+  <script src="assets/sync.js"></script>
+</body>
+</html>
