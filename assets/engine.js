@@ -59,7 +59,7 @@
     if (code === "held_export") return stop(err.message || "Connectors cannot run on this copy of the page. Use a mail file instead.", code);
     if (code === "cancelled") return stop("Stopped.", code);
     if (code === "server_unavailable" || code === "rate_limited") return stop("Gmail did not answer. Wait a minute and try again.", code);
-    if (code === "response_too_large") return stop("A Gmail answer was too large to read. Try a shorter look-back period.", code);
+    if (code === "response_too_large") return stop("A Gmail answer was too large to read. Choose a shorter period under Options and try again.", code);
     if (code === "tool_error") return stop("Gmail reported a problem: " + (err.message || "unknown") + ".", code);
     return stop("Could not read Gmail (" + (code || "unknown") + "). Try again in a moment.", code);
   }
@@ -78,7 +78,7 @@
     }
     if (code === "session_expired") return stop("Your Claude session expired. Sign in again, then try again.", code);
     if (code === "refused") return stop("Claude declined to read one batch of mail. What was finished is saved.", code);
-    if (code === "prompt_too_large") return stop("One batch of mail was too large for Claude. Try a shorter look-back period.", code);
+    if (code === "prompt_too_large") return stop("One batch of mail was too large for Claude. Choose a shorter period under Options and try again.", code);
     if (code === "invalid_json" || code === "empty_completion") return stop("Claude's answer could not be read. What was finished is saved. Try again.", code);
     return stop("Claude could not be reached (" + (code || "unknown") + "). What was finished is saved. Try again in a moment.", code);
   }
