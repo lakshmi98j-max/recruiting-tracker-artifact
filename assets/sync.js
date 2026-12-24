@@ -347,7 +347,9 @@
     el.sourceFile = byId("source-file");
     el.connectorNote = byId("source-connector-note");
     el.days = byId("sync-days");
-    el.daysLabel = byId("sync-days-label");
+    el.daysLabel = byId("sync-days-row");
+    el.info = byId("days-info");
+    el.infoBtn = byId("days-info-btn");
     el.fileRow = byId("sync-file-row");
     el.file = byId("sync-file");
     el.summary = byId("sync-summary");
@@ -371,6 +373,25 @@
     el.sourceConnector.addEventListener("change", function () { chosen = true; reflectSource(); });
     el.sourceFile.addEventListener("change", function () { chosen = true; reflectSource(); });
     el.options.addEventListener("submit", function (event) { event.preventDefault(); });
+    // The explanation shows on hover and on keyboard focus; a click or tap
+    // pins it open, for screens with no hover.
+    function closeInfo() {
+      el.info.classList.remove("open");
+      el.infoBtn.setAttribute("aria-expanded", "false");
+      // Focus alone would keep it showing.
+      if (document.activeElement === el.infoBtn) el.infoBtn.blur();
+    }
+    el.infoBtn.addEventListener("click", function () {
+      if (el.info.classList.contains("open")) { closeInfo(); return; }
+      el.info.classList.add("open");
+      el.infoBtn.setAttribute("aria-expanded", "true");
+    });
+    document.addEventListener("click", function (event) {
+      if (!el.info.contains(event.target)) closeInfo();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeInfo();
+    });
     el.deleteData.addEventListener("click", function () { el.deleteConfirm.hidden = false; });
     el.deleteNo.addEventListener("click", function () { el.deleteConfirm.hidden = true; });
     el.deleteYes.addEventListener("click", deleteEverything);

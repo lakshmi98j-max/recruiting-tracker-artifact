@@ -62,7 +62,7 @@ async function syncNow(page) {
   assert.ok(await page.isHidden("#sync-button"), "one button, not two, before the first sync");
   assert.ok(await page.isHidden("#sync-options-toggle"), "no Options button while the options are already on the page");
   assert.ok(await page.isHidden("#account"), "no mailbox is shown as connected yet");
-  assert.equal(await page.$$eval("#sync-card button:not([hidden])", (bs) => bs.filter((b) => b.offsetParent !== null).length), 1, "the card has exactly one visible button");
+  assert.equal(await page.$$eval("#sync-card button:not([hidden]):not(.info-btn)", (bs) => bs.filter((b) => b.offsetParent !== null).length), 1, "the card has exactly one action button");
   assert.ok((await names(page)).includes("Maya Okafor"));
   assert.ok(await page.$$eval(".sample-tag", (t) => t.length > 3), "example records carry a tag");
   assert.match(await page.textContent("#store-state"), /examples are not saved/);
@@ -74,6 +74,23 @@ async function syncNow(page) {
   assert.deepEqual(await db(page), {}, "a change to an example writes nothing");
   await page.click("#tab-companies");
   assert.ok(await noOverflow(page));
+
+  say("the period setting explains itself");
+  assert.match(await page.textContent("#sync-days-label"), /Read mail from the last/);
+  assert.ok(await page.isHidden("#days-info-tip"), "the explanation is out of the way until asked for");
+  await page.hover("#days-info-btn");
+  assert.ok(await page.isVisible("#days-info-tip"), "hovering the i shows it");
+  assert.match(await page.textContent("#days-info-tip"), /How far back the page looks for mail/);
+  await page.mouse.move(5, 5);
+  assert.ok(await page.isHidden("#days-info-tip"));
+  await page.click("#days-info-btn");
+  await page.mouse.move(5, 5);
+  assert.ok(await page.isVisible("#days-info-tip"), "a click pins it open, for screens with no hover");
+  await page.keyboard.press("Escape");
+  assert.ok(await page.isHidden("#days-info-tip"), "Escape closes it");
+  await page.click("#days-info-btn");
+  await page.click("#sync-title");
+  assert.ok(await page.isHidden("#days-info-tip"), "a click elsewhere closes it");
 
   say("how mail is read is a visible choice from the start");
   assert.ok(await page.isVisible("#sync-options"));
@@ -367,6 +384,13 @@ async function syncNow(page) {
   ({ context, page } = await open(browser, {}, { viewport: { width: 390, height: 844 } }));
   assert.ok(await page.isVisible("#sync-options"));
   assert.ok(await noOverflow(page), "no sideways scroll with examples and the options open");
+  await page.click("#days-info-btn");
+  assert.ok(await page.isVisible("#days-info-tip"));
+  assert.ok(await page.$eval("#days-info-tip", (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }), "the explanation fits on a phone");
+  assert.ok(await noOverflow(page));
+  await page.click("#days-info-btn");
+  await page.mouse.move(5, 5);
+  assert.ok(await page.isHidden("#days-info-tip"), "a second tap closes it");
   await syncNow(page);
   assert.ok(await noOverflow(page), "no sideways scroll with the summary");
   for (const tab of ["people", "todos", "other", "ask"]) { await page.click("#tab-" + tab); assert.ok(await noOverflow(page), tab + " fits"); }
