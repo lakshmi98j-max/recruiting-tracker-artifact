@@ -40,8 +40,10 @@ const drawerOpen = (page) => page.waitForSelector("#drawer:not([hidden]) .drawer
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 const P = "data/users/u_test/";
 
+// The one button that starts a sync: "Connect my Gmail" before the first
+// sync, "Sync" after it.
 async function syncNow(page) {
-  await page.click("#sync-button");
+  await page.click((await page.isVisible("#sync-connect")) ? "#sync-connect" : "#sync-button");
   await page.waitForSelector("#sync-stop", { state: "hidden", timeout: 20000 });
   await page.waitForFunction(() => !window.TrackerEngine.busy);
   await page.waitForSelector('body[data-loaded="true"]');
@@ -56,8 +58,11 @@ async function syncNow(page) {
   await cardState(page, "examples");
   assert.match(await title(page), /made up/);
   assert.ok(await page.isVisible("#sync-badge"), "the card itself says this is example data");
-  assert.equal((await page.textContent("#sync-button")).trim(), "Connect my Gmail");
-  assert.equal((await page.textContent("#sync-top")).trim(), "Connect Gmail");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Connect my Gmail");
+  assert.ok(await page.isHidden("#sync-button"), "one button, not two, before the first sync");
+  assert.ok(await page.isHidden("#sync-options-toggle"), "no Options button while the options are already on the page");
+  assert.ok(await page.isHidden("#account"), "no mailbox is shown as connected yet");
+  assert.equal(await page.$$eval("#sync-card button:not([hidden])", (bs) => bs.filter((b) => b.offsetParent !== null).length), 1, "the card has exactly one visible button");
   assert.ok((await names(page)).includes("Maya Okafor"));
   assert.ok(await page.$$eval(".sample-tag", (t) => t.length > 3), "example records carry a tag");
   assert.match(await page.textContent("#store-state"), /examples are not saved/);
@@ -74,19 +79,24 @@ async function syncNow(page) {
   assert.ok(await page.isVisible("#sync-options"));
   assert.ok(await page.isChecked("#source-connector"));
   await page.check("#source-file");
-  assert.equal((await page.textContent("#sync-button")).trim(), "Read my mail file");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
   await page.check("#source-connector");
-  assert.equal((await page.textContent("#sync-button")).trim(), "Connect my Gmail");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Connect my Gmail");
   assert.equal(await claudeCalls(page), 0, "nothing was read or asked yet");
   assert.deepEqual(await gmailCalls(page), []);
 
   say("sync through the Gmail connector");
   await syncNow(page);
   await cardState(page, "ok");
-  assert.match(await title(page), /Last sync/);
+  assert.equal(await title(page), "Connected to sam.rivera@example.com", "the connected mailbox is named");
+  assert.match(await detail(page), /^Last sync /);
+  assert.equal((await page.textContent("#account")).trim(), "sam.rivera@example.com", "and shown in the top bar");
+  assert.ok(await page.isVisible("#account"));
   assert.ok(await page.isHidden("#sync-badge"));
-  assert.equal((await page.textContent("#sync-button")).trim(), "Sync my mail", "after the first sync the button syncs");
-  assert.equal((await page.textContent("#sync-top")).trim(), "Sync");
+  assert.equal((await page.textContent("#sync-button")).trim(), "Sync", "after the first sync the button syncs");
+  assert.ok(await page.isVisible("#sync-button"));
+  assert.ok(await page.isVisible("#sync-options-toggle"));
+  assert.ok(await page.isHidden("#sync-connect"));
   assert.ok(await page.isHidden("#sync-options"));
   let got = await names(page);
   assert.deepEqual(got.slice().sort(), ["Daniel Reyes", "Maya Okafor", "Priya Shah"], "the people come from the mail, the examples are gone: " + got);
@@ -156,7 +166,7 @@ async function syncNow(page) {
   let before = await claudeCalls(page);
   await syncNow(page);
   assert.equal(await claudeCalls(page), before, "no new threads, no Claude calls");
-  assert.match(await detail(page), /Nothing new/);
+  assert.match(await detail(page), /nothing new/);
 
   say("reload: the data is still there");
   await page.reload();
@@ -254,8 +264,8 @@ async function syncNow(page) {
   await page.waitForFunction(() => document.querySelector("#source-connector").disabled);
   assert.ok(await page.isChecked("#source-file"));
   assert.match(await page.textContent("#source-connector-note"), /Not available here/);
-  assert.equal((await page.textContent("#sync-button")).trim(), "Read my mail file");
-  await page.click("#sync-button");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
+  await page.click("#sync-connect");
   await cardState(page, "ask");
   assert.match(await title(page), /Choose your mail file/);
   say("sync from a mail file written by the script");
@@ -270,6 +280,7 @@ async function syncNow(page) {
   assert.deepEqual(await gmailCalls(page), [], "the connector is never called on the file route");
   stored = await db(page);
   assert.equal(stored[P + "meta"].source, "file");
+  assert.equal((await page.textContent("#account")).trim(), "sam.rivera@example.com", "the mail file names its mailbox");
   const ravi = Object.keys(stored).filter((k) => k.startsWith(P + "lists/contacts/")).map((k) => stored[k])[0];
   assert.equal(ravi.thread_id, BigInt("1850123456789012345").toString(16));
   assert.equal(ravi.stage, "response_received");
@@ -339,13 +350,15 @@ async function syncNow(page) {
   ({ context, page } = await open(browser, { outside: true }));
   await cardState(page, "examples");
   assert.match(await detail(page), /outside Claude/);
-  assert.ok(await page.isDisabled("#sync-button"));
+  assert.ok(await page.isDisabled("#sync-connect"));
+  assert.ok(await page.isHidden("#sync-options"));
   await context.close();
 
   say("saved data not reached: nothing is offered that could overwrite it");
   ({ context, page } = await open(browser, { dbFromCache: true }));
   await cardState(page, "error");
   assert.match(await title(page), /could not be reached/);
+  assert.ok(await page.isDisabled("#sync-connect"));
   assert.ok(await page.isDisabled("#sync-button"));
   await context.close();
 

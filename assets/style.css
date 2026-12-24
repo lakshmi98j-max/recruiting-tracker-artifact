@@ -2243,3 +2243,57 @@ a.btn:hover {
 .sync-card[data-state="examples"] {
   box-shadow: inset 0 0 0 2px var(--amber);
 }
+
+/* One button under the choice of how mail is read, until the first sync. */
+.sync-go {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.sync-go[hidden] {
+  display: none;
+}
+
+.sync-go .btn {
+  height: 40px;
+  padding: 0 22px;
+  font-size: 16px;
+}
+
+/* The mailbox the tracker reads, shown in the top bar once it is known. */
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 280px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 980px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.account[hidden] {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .account {
+    order: 1;
+    margin-left: auto;
+    max-width: 58vw;
+  }
+}

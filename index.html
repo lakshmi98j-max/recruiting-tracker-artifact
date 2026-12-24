@@ -21,7 +21,7 @@
       </nav>
       <div class="topbar-actions">
         <input type="search" id="people-search" class="top-search" placeholder="Search people and companies" autocomplete="off" aria-label="Search people and companies">
-        <button class="btn btn-small btn-primary" type="button" id="sync-top">Connect Gmail</button>
+        <span class="account" id="account" title="The mailbox this tracker reads" hidden></span>
       </div>
     </div>
   </header>
@@ -37,8 +37,8 @@
           <p id="sync-detail"></p>
         </div>
         <div class="sync-actions">
-          <button class="btn btn-small btn-quiet" type="button" id="sync-options-toggle" aria-expanded="false" aria-controls="sync-options">Options</button>
-          <button class="btn btn-small btn-primary" type="button" id="sync-button">Connect my Gmail</button>
+          <button class="btn btn-small btn-quiet" type="button" id="sync-options-toggle" aria-expanded="false" aria-controls="sync-options" hidden>Options</button>
+          <button class="btn btn-small btn-primary" type="button" id="sync-button" hidden>Sync</button>
           <button class="btn btn-small" type="button" id="sync-stop" hidden>Stop</button>
         </div>
       </div>
@@ -69,6 +69,9 @@
             </label>
             <p class="details-note">In the folder you downloaded, run <code>python3 mail-script/gmail_sync.py</code>, then choose the <code>mail.json</code> file it writes. The README has the two-minute setup.</p>
           </div>
+        </div>
+        <div class="sync-go" id="sync-go">
+          <button class="btn btn-primary" type="button" id="sync-connect">Connect my Gmail</button>
         </div>
       </form>
       <div class="sync-summary" id="sync-summary" hidden></div>

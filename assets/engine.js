@@ -135,6 +135,7 @@
     parsed.threads.forEach(function (t) { byId[t.id] = t; });
     return {
       name: "file",
+      account: parsed.account || null,
       shape: null,
       list: async function () { return parsed.threads; },
       read: async function (threadId) { return byId[String(threadId)] || null; }
@@ -394,6 +395,12 @@
         });
       });
       ctx.myName = meta.my_name || null;
+      // The mailbox being read: the address most of the sent mail comes from.
+      var sentFrom = {};
+      threads.forEach(function (t) { t.messages.forEach(function (m) { if (m.isMe && m.email) sentFrom[m.email] = (sentFrom[m.email] || 0) + 1; }); });
+      var most = Object.keys(sentFrom).sort(function (a, b) { return sentFrom[b] - sentFrom[a]; })[0];
+      if (source.account) meta.account = source.account;
+      else if (most) meta.account = most;
       // With the addresses known, mark the owner's messages again.
       threads.forEach(function (t) { t.messages.forEach(function (m) { if (!m.isMe && ctx.isMine(m.email)) m.isMe = true; }); });
 

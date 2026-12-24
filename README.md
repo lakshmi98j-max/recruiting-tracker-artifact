@@ -22,7 +22,7 @@ Until you connect your mail, the page shows made-up example people, marked "Exam
 
 ## Two ways to give it your mail
 
-The page shows this choice when you first open it, next to the Connect my Gmail button. You can change it later under Options.
+The page shows this choice when you first open it, above the Connect my Gmail button. Once connected, the page names the mailbox it reads at the top, and you can change the choice under Options.
 
 | | Gmail connector | Mail file from your computer |
 | --- | --- | --- |

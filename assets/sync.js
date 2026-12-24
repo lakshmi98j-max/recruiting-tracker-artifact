@@ -12,6 +12,8 @@
 
   var el = {};
   var controller = null;
+  var working = false;
+  var blocked = false;    // this view cannot sync at all
   var chosen = false;     // has the viewer picked a mail source, now or before
   var available = null;   // what this view can do, once probed
   var lastLoad = null;
@@ -45,16 +47,25 @@
     labelButtons();
   }
 
-  // Before a first sync the button connects mail; after it, the button syncs.
+  // Nothing of the viewer's own has been read yet.
+  function isFirst() {
+    return !lastLoad || !!lastLoad.examples || !(lastLoad.meta && lastLoad.meta.last_sync);
+  }
+
+  // Before a first sync there is one button, under the choice of how mail is
+  // read. After it, the card has Sync and Options.
   function labelButtons() {
-    var first = !lastLoad || lastLoad.examples || !(lastLoad.meta && lastLoad.meta.last_sync);
-    if (first) {
-      el.button.textContent = source() === "file" ? "Read my mail file" : "Connect my Gmail";
-      el.top.textContent = source() === "file" ? "Read mail file" : "Connect Gmail";
-    } else {
-      el.button.textContent = "Sync my mail";
-      el.top.textContent = "Sync";
-    }
+    var first = isFirst();
+    el.connect.textContent = source() === "file" ? "Read my mail file" : "Connect my Gmail";
+    el.go.hidden = !first;
+    el.button.hidden = first || working;
+    el.optionsToggle.hidden = first;
+  }
+
+  // The mailbox the tracker reads, once it is known.
+  function accountOf(meta) {
+    if (!meta) return "";
+    return meta.account || (Array.isArray(meta.my_addresses) && meta.my_addresses[0]) || "";
   }
 
   function openOptions(open) {
@@ -62,11 +73,12 @@
     el.optionsToggle.setAttribute("aria-expanded", open ? "true" : "false");
   }
 
-  function setWorking(working) {
-    el.button.hidden = working;
-    el.top.disabled = working;
-    el.stop.hidden = !working;
-    el.optionsToggle.disabled = working;
+  function setWorking(on) {
+    working = on;
+    el.stop.hidden = !on;
+    el.optionsToggle.disabled = on;
+    el.connect.disabled = on || blocked;
+    labelButtons();
   }
 
   // ------------------------------------------------------------------
@@ -86,24 +98,27 @@
     var meta = lastLoad.meta;
     var state = lastLoad.storeState;
     el.badge.hidden = !lastLoad.examples;
+    var account = lastLoad.examples ? "" : accountOf(meta);
+    el.account.textContent = account;
+    el.account.hidden = !account;
+    blocked = false;
     labelButtons();
     el.storeState.textContent = state === "own" ? "Saved in your Claude account" : (state === "unreachable" ? "Saved data not reached" : "Changes to the examples are not saved");
     if (state === "unreachable") {
       setCard("error", "Your saved data could not be reached", "The page loaded, but the stored tracker did not answer in full. Reload the page. Nothing can be saved until it does.");
-      el.button.disabled = true;
-      el.top.disabled = true;
+      setBlocked(true);
+      openOptions(false);
       return;
     }
-    el.button.disabled = false;
-    el.top.disabled = false;
+    setBlocked(false);
     if (lastLoad.examples) {
       if (!store.canSave) {
         var why = lastLoad.reason === "outside"
           ? "This page is open outside Claude, so it cannot read mail or save anything. Open your own copy in Claude to use it."
           : "This view cannot save data, so it shows examples only. Open your own copy of the page in Claude to use it with your mail.";
         setCard("examples", "Nothing here is yours: these people are made up", why);
-        el.button.disabled = true;
-        el.top.disabled = true;
+        setBlocked(true);
+        openOptions(false);
         return;
       }
       setCard("examples", "Nothing here is yours yet: these people are made up",
@@ -124,14 +139,17 @@
       if (meta.last_summary.note) {
         setCard("error", when + " stopped early", meta.last_summary.note + (bits.length ? " Before that: " + bits.join(", ") + "." : ""));
       } else {
-        setCard("ok", when, bits.length ? bits.join(", ") + "." : "Nothing new since the sync before.");
+        var found = bits.length ? bits.join(", ") + "." : "Nothing new since the sync before.";
+        if (account) setCard("ok", "Connected to " + account, when + ": " + found.charAt(0).toLowerCase() + found.slice(1));
+        else setCard("ok", when, found);
       }
       renderSummary(meta.last_summary.lists, c, null);
     } else {
       setCard("ok", "Your mail is not connected yet", "Connect your Gmail to read your recent mail.");
-      openOptions(true);
       el.summary.hidden = true;
     }
+    // Until a first sync has worked, the one button lives with the choices.
+    if (isFirst()) openOptions(true);
   }
 
   // ------------------------------------------------------------------
@@ -212,8 +230,14 @@
     });
   }
 
+  function setBlocked(on) {
+    blocked = on;
+    el.button.disabled = on;
+    el.connect.disabled = on;
+  }
+
   function startSync() {
-    if (engine.busy || el.button.disabled) return;
+    if (engine.busy || blocked) return;
     // The first time, the viewer chooses where the mail comes from.
     if (!chosen) {
       chosen = true;
@@ -313,7 +337,9 @@
     el.title = byId("sync-title");
     el.detail = byId("sync-detail");
     el.button = byId("sync-button");
-    el.top = byId("sync-top");
+    el.connect = byId("sync-connect");
+    el.go = byId("sync-go");
+    el.account = byId("account");
     el.stop = byId("sync-stop");
     el.options = byId("sync-options");
     el.optionsToggle = byId("sync-options-toggle");
@@ -339,10 +365,7 @@
     reflectSource();
 
     el.button.addEventListener("click", startSync);
-    el.top.addEventListener("click", function () {
-      el.card.scrollIntoView({ block: "nearest" });
-      startSync();
-    });
+    el.connect.addEventListener("click", startSync);
     el.stop.addEventListener("click", stopSync);
     el.optionsToggle.addEventListener("click", function () { openOptions(el.options.hidden); });
     el.sourceConnector.addEventListener("change", function () { chosen = true; reflectSource(); });
