@@ -42,6 +42,19 @@
     var file = source() === "file";
     el.fileRow.hidden = !file;
     el.daysLabel.hidden = file;
+    labelButtons();
+  }
+
+  // Before a first sync the button connects mail; after it, the button syncs.
+  function labelButtons() {
+    var first = !lastLoad || lastLoad.examples || !(lastLoad.meta && lastLoad.meta.last_sync);
+    if (first) {
+      el.button.textContent = source() === "file" ? "Read my mail file" : "Connect my Gmail";
+      el.top.textContent = source() === "file" ? "Read mail file" : "Connect Gmail";
+    } else {
+      el.button.textContent = "Sync my mail";
+      el.top.textContent = "Sync";
+    }
   }
 
   function openOptions(open) {
@@ -72,6 +85,8 @@
     lastLoad = detail || lastLoad || {};
     var meta = lastLoad.meta;
     var state = lastLoad.storeState;
+    el.badge.hidden = !lastLoad.examples;
+    labelButtons();
     el.storeState.textContent = state === "own" ? "Saved in your Claude account" : (state === "unreachable" ? "Saved data not reached" : "Changes to the examples are not saved");
     if (state === "unreachable") {
       setCard("error", "Your saved data could not be reached", "The page loaded, but the stored tracker did not answer in full. Reload the page. Nothing can be saved until it does.");
@@ -86,17 +101,18 @@
         var why = lastLoad.reason === "outside"
           ? "This page is open outside Claude, so it cannot read mail or save anything. Open your own copy in Claude to use it."
           : "This view cannot save data, so it shows examples only. Open your own copy of the page in Claude to use it with your mail.";
-        setCard("examples", "These are example people", why);
+        setCard("examples", "Nothing here is yours: these people are made up", why);
         el.button.disabled = true;
         el.top.disabled = true;
         return;
       }
-      setCard("examples", "These are example people, so you can look around",
-        "Press Sync to replace them with your own. Your mail is read, never changed, and what the sync finds is saved in your Claude account only.");
-      el.button.textContent = "Sync my mail";
+      setCard("examples", "Nothing here is yours yet: these people are made up",
+        "Connect your Gmail and the page replaces them with the people in your own mail. Your mail is read and never changed, and what it finds is saved in your Claude account only.");
+      // The choice of how mail is read is on the page from the start.
+      chosen = true;
+      openOptions(true);
       return;
     }
-    el.button.textContent = "Sync my mail";
     if (meta && meta.last_summary) {
       var c = meta.last_summary.counts || {};
       var bits = [];
@@ -112,7 +128,8 @@
       }
       renderSummary(meta.last_summary.lists, c, null);
     } else {
-      setCard("ok", "Not synced yet", "Press Sync to read your recent mail.");
+      setCard("ok", "Your mail is not connected yet", "Connect your Gmail to read your recent mail.");
+      openOptions(true);
       el.summary.hidden = true;
     }
   }
@@ -202,7 +219,7 @@
       chosen = true;
       openOptions(true);
       if (available && !available.connector) setSource("file");
-      setCard("ask", "Where should your mail come from?", "Choose below, then press Sync again. You can change this later under Options.");
+      setCard("ask", "How should this page read your mail?", "Choose below, then press the button again. You can change this later under Options.");
       el.options.scrollIntoView({ block: "nearest" });
       return;
     }
@@ -213,7 +230,7 @@
       var file = el.file.files && el.file.files[0];
       if (!file) {
         openOptions(true);
-        setCard("ask", "Choose your mail file", "Run the mail script on your computer, then choose the mail.json file it wrote and press Sync again.");
+        setCard("ask", "Choose your mail file", "Run the mail script on your computer, then choose the mail.json file it wrote and press the button again.");
         return;
       }
       filePromise = readFile(file);
@@ -309,6 +326,7 @@
     el.file = byId("sync-file");
     el.summary = byId("sync-summary");
     el.storeState = byId("store-state");
+    el.badge = byId("sync-badge");
     el.deleteData = byId("delete-data");
     el.deleteConfirm = byId("delete-confirm");
     el.deleteYes = byId("delete-yes");

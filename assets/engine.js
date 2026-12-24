@@ -46,10 +46,10 @@
   function mailError(err) {
     var code = err && err.code;
     if (code === "server_not_connected" || code === "server_not_found") {
-      return stop("Gmail is not connected to your Claude account. Add the Gmail connector in Claude's settings, under Connectors, then press Sync again. If your account does not allow connectors, use a mail file instead.", code);
+      return stop("Gmail is not connected to your Claude account. Add the Gmail connector in Claude's settings, under Connectors, then try again. If your account does not allow connectors, use a mail file instead.", code);
     }
-    if (code === "needs_reauth") return stop("Your Gmail connector needs to be reconnected. Open Claude's settings, Connectors, reconnect Gmail, then press Sync again.", code);
-    if (code === "selection_required") return stop("You have more than one Gmail connector. Choose one when Claude asks, then press Sync again.", code);
+    if (code === "needs_reauth") return stop("Your Gmail connector needs to be reconnected. Open Claude's settings, Connectors, reconnect Gmail, then try again.", code);
+    if (code === "selection_required") return stop("You have more than one Gmail connector. Choose one when Claude asks, then try again.", code);
     if (code === "not_in_manifest" || code === "consent_required" || code === "approval_required") {
       return stop("This page is not allowed to read Gmail. Allow it when Claude asks, or use a mail file instead.", code);
     }
@@ -58,10 +58,10 @@
     }
     if (code === "held_export") return stop(err.message || "Connectors cannot run on this copy of the page. Use a mail file instead.", code);
     if (code === "cancelled") return stop("Stopped.", code);
-    if (code === "server_unavailable" || code === "rate_limited") return stop("Gmail did not answer. Wait a minute and press Sync again.", code);
+    if (code === "server_unavailable" || code === "rate_limited") return stop("Gmail did not answer. Wait a minute and try again.", code);
     if (code === "response_too_large") return stop("A Gmail answer was too large to read. Try a shorter look-back period.", code);
     if (code === "tool_error") return stop("Gmail reported a problem: " + (err.message || "unknown") + ".", code);
-    return stop("Could not read Gmail (" + (code || "unknown") + "). Press Sync again in a moment.", code);
+    return stop("Could not read Gmail (" + (code || "unknown") + "). Try again in a moment.", code);
   }
 
   function claudeError(err) {
@@ -73,14 +73,14 @@
     }
     if (code === "rate_limited") {
       return stop(err.reason === "usage_limit"
-        ? "You have reached your Claude usage limit. What was finished is saved. Press Sync again later to continue."
-        : "Too many requests to Claude at once. What was finished is saved. Press Sync again in a minute.", code);
+        ? "You have reached your Claude usage limit. What was finished is saved. Try again later to continue."
+        : "Too many requests to Claude at once. What was finished is saved. Try again in a minute.", code);
     }
-    if (code === "session_expired") return stop("Your Claude session expired. Sign in again, then press Sync.", code);
+    if (code === "session_expired") return stop("Your Claude session expired. Sign in again, then try again.", code);
     if (code === "refused") return stop("Claude declined to read one batch of mail. What was finished is saved.", code);
     if (code === "prompt_too_large") return stop("One batch of mail was too large for Claude. Try a shorter look-back period.", code);
-    if (code === "invalid_json" || code === "empty_completion") return stop("Claude's answer could not be read. What was finished is saved. Press Sync again to retry.", code);
-    return stop("Claude could not be reached (" + (code || "unknown") + "). What was finished is saved. Press Sync again in a moment.", code);
+    if (code === "invalid_json" || code === "empty_completion") return stop("Claude's answer could not be read. What was finished is saved. Try again.", code);
+    return stop("Claude could not be reached (" + (code || "unknown") + "). What was finished is saved. Try again in a moment.", code);
   }
 
   // ------------------------------------------------------------------

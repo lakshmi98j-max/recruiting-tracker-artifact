@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Recruiting tracker</title>
-  <meta name="claude:search" content="A job-search tracker that reads your recruiting email and keeps a list of the people you are talking to. You press Sync, then see who is waiting on your reply, who needs a follow-up, draft replies to copy, and todos. It looks like a clean contact manager with company cards, a people table and a side panel per person. Also called a recruiting CRM or networking tracker.">
+  <meta name="claude:search" content="A job-search tracker that reads your recruiting email and keeps a list of the people you are talking to. You connect your Gmail and sync, then see who is waiting on your reply, who needs a follow-up, draft replies to copy, and todos. It looks like a clean contact manager with company cards, a people table and a side panel per person. Also called a recruiting CRM or networking tracker.">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -21,7 +21,7 @@
       </nav>
       <div class="topbar-actions">
         <input type="search" id="people-search" class="top-search" placeholder="Search people and companies" autocomplete="off" aria-label="Search people and companies">
-        <button class="btn btn-small btn-primary" type="button" id="sync-top">Sync</button>
+        <button class="btn btn-small btn-primary" type="button" id="sync-top">Connect Gmail</button>
       </div>
     </div>
   </header>
@@ -32,18 +32,19 @@
     <section class="sync-card" id="sync-card" aria-label="Mail sync">
       <div class="sync-row">
         <div class="sync-text">
+          <span class="sync-badge" id="sync-badge" hidden>Example data</span>
           <strong id="sync-title">Loading your tracker</strong>
           <p id="sync-detail"></p>
         </div>
         <div class="sync-actions">
           <button class="btn btn-small btn-quiet" type="button" id="sync-options-toggle" aria-expanded="false" aria-controls="sync-options">Options</button>
-          <button class="btn btn-small btn-primary" type="button" id="sync-button">Sync my mail</button>
+          <button class="btn btn-small btn-primary" type="button" id="sync-button">Connect my Gmail</button>
           <button class="btn btn-small" type="button" id="sync-stop" hidden>Stop</button>
         </div>
       </div>
       <form class="sync-options" id="sync-options" hidden novalidate>
         <fieldset class="sync-source">
-          <legend>Where your mail comes from</legend>
+          <legend>How this page reads your mail</legend>
           <label class="choice" for="source-connector">
             <input type="radio" name="source" id="source-connector" value="connector" checked>
             <span><strong>My Gmail connector</strong><span class="choice-note" id="source-connector-note">Claude reads your mailbox through the Gmail connector on your account. Read only.</span></span>
@@ -296,7 +297,7 @@
         <li>Claude, on your own account, reads the mail to tell recruiting from the rest and to write drafts. The stages, priorities and follow-up timing are fixed rules in this page.</li>
         <li>What is saved is the tracker: names, addresses, a short excerpt of the latest message, drafts, todos and your notes. Full emails are not stored.</li>
         <li>It is saved in your own copy of this page, in your Claude account. The page cannot send it anywhere else.</li>
-        <li>Nothing runs in the background. Mail is read only when you press Sync.</li>
+        <li>Nothing runs in the background. Mail is read only when you ask for it with the button at the top.</li>
       </ul>
       <div class="danger-row">
         <button class="btn btn-small btn-quiet" type="button" id="delete-data">Delete my tracker data</button>

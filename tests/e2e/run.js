@@ -54,7 +54,10 @@ async function syncNow(page) {
   say("first visit: examples, clearly marked, nothing saved");
   let { context, page } = await open(browser, {});
   await cardState(page, "examples");
-  assert.match(await title(page), /example people/);
+  assert.match(await title(page), /made up/);
+  assert.ok(await page.isVisible("#sync-badge"), "the card itself says this is example data");
+  assert.equal((await page.textContent("#sync-button")).trim(), "Connect my Gmail");
+  assert.equal((await page.textContent("#sync-top")).trim(), "Connect Gmail");
   assert.ok((await names(page)).includes("Maya Okafor"));
   assert.ok(await page.$$eval(".sample-tag", (t) => t.length > 3), "example records carry a tag");
   assert.match(await page.textContent("#store-state"), /examples are not saved/);
@@ -67,12 +70,13 @@ async function syncNow(page) {
   await page.click("#tab-companies");
   assert.ok(await noOverflow(page));
 
-  say("first sync asks where the mail comes from");
-  await page.click("#sync-button");
-  await cardState(page, "ask");
-  assert.match(await title(page), /Where should your mail come from/);
+  say("how mail is read is a visible choice from the start");
   assert.ok(await page.isVisible("#sync-options"));
   assert.ok(await page.isChecked("#source-connector"));
+  await page.check("#source-file");
+  assert.equal((await page.textContent("#sync-button")).trim(), "Read my mail file");
+  await page.check("#source-connector");
+  assert.equal((await page.textContent("#sync-button")).trim(), "Connect my Gmail");
   assert.equal(await claudeCalls(page), 0, "nothing was read or asked yet");
   assert.deepEqual(await gmailCalls(page), []);
 
@@ -80,6 +84,10 @@ async function syncNow(page) {
   await syncNow(page);
   await cardState(page, "ok");
   assert.match(await title(page), /Last sync/);
+  assert.ok(await page.isHidden("#sync-badge"));
+  assert.equal((await page.textContent("#sync-button")).trim(), "Sync my mail", "after the first sync the button syncs");
+  assert.equal((await page.textContent("#sync-top")).trim(), "Sync");
+  assert.ok(await page.isHidden("#sync-options"));
   let got = await names(page);
   assert.deepEqual(got.slice().sort(), ["Daniel Reyes", "Maya Okafor", "Priya Shah"], "the people come from the mail, the examples are gone: " + got);
   assert.deepEqual((await companies(page)).slice().sort(), ["Lakeside Health", "Northwind Labs"]);
@@ -246,8 +254,7 @@ async function syncNow(page) {
   await page.waitForFunction(() => document.querySelector("#source-connector").disabled);
   assert.ok(await page.isChecked("#source-file"));
   assert.match(await page.textContent("#source-connector-note"), /Not available here/);
-  await page.click("#sync-button");
-  await cardState(page, "ask");
+  assert.equal((await page.textContent("#sync-button")).trim(), "Read my mail file");
   await page.click("#sync-button");
   await cardState(page, "ask");
   assert.match(await title(page), /Choose your mail file/);
@@ -277,7 +284,6 @@ async function syncNow(page) {
   // ------------------------------------------------------------------
   say("Claude's limit is reached part way: what was finished is kept, the next sync continues");
   ({ context, page } = await open(browser, { limitAfter: 1 }));
-  await page.click("#sync-button");
   await syncNow(page);
   await cardState(page, "error");
   assert.match(await title(page), /did not finish/);
@@ -300,7 +306,6 @@ async function syncNow(page) {
   // ------------------------------------------------------------------
   say("Gmail permission declined: a clear message, examples stay");
   ({ context, page } = await open(browser, { gmailDeclined: true }));
-  await page.click("#sync-button");
   await syncNow(page);
   await cardState(page, "error");
   assert.match(await detail(page), /not allowed to read Gmail/);
@@ -311,7 +316,6 @@ async function syncNow(page) {
 
   say("Claude permission declined: a clear message");
   ({ context, page } = await open(browser, { claudeDenied: true }));
-  await page.click("#sync-button");
   await syncNow(page);
   await cardState(page, "error");
   assert.match(await detail(page), /not allowed to use Claude/);
@@ -320,7 +324,6 @@ async function syncNow(page) {
 
   say("delete my tracker data");
   ({ context, page } = await open(browser, {}));
-  await page.click("#sync-button");
   await syncNow(page);
   await cardState(page, "ok");
   await page.click("#about summary");
@@ -349,9 +352,8 @@ async function syncNow(page) {
   // ------------------------------------------------------------------
   say("phone width and dark theme");
   ({ context, page } = await open(browser, {}, { viewport: { width: 390, height: 844 } }));
-  assert.ok(await noOverflow(page), "no sideways scroll with examples");
-  await page.click("#sync-button");
-  assert.ok(await noOverflow(page), "no sideways scroll with the options open");
+  assert.ok(await page.isVisible("#sync-options"));
+  assert.ok(await noOverflow(page), "no sideways scroll with examples and the options open");
   await syncNow(page);
   assert.ok(await noOverflow(page), "no sideways scroll with the summary");
   for (const tab of ["people", "todos", "other", "ask"]) { await page.click("#tab-" + tab); assert.ok(await noOverflow(page), tab + " fits"); }

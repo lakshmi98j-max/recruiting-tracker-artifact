@@ -18,11 +18,11 @@ It is a Claude artifact: one page that holds the dashboard, the logic that reads
 - **Asks when unsure.** Threads it cannot place go to an "Ask me" tab with three answers: track it, not recruiting, or make it a todo.
 - **Lets you stay in charge.** Your own todos, your notes on a person and your "respond on" dates are yours. A sync reads them and never changes them. Closing a person is your decision, and a closed person who writes again comes back.
 
-Until your first sync, the page shows clearly marked example people so you can look around. Changes to the examples are not saved.
+Until you connect your mail, the page shows made-up example people, marked "Example data", so you can look around. Changes to the examples are not saved.
 
 ## Two ways to give it your mail
 
-The first time you press Sync, the page asks which one to use. You can change it later under Options.
+The page shows this choice when you first open it, next to the Connect my Gmail button. You can change it later under Options.
 
 | | Gmail connector | Mail file from your computer |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ Every person runs their own copy. A copy shared from someone else's account cann
 
    This is the route the author used and it works. Doing the same from a plain Claude chat with the files uploaded has not been tried yet.
 3. **Open the artifact** from the link Claude gives you. It is private to you.
-4. **Press Sync** and choose where your mail comes from. Claude asks for permission to use Gmail, if you chose the connector, and to use Claude from the page. Allow them.
+4. **Choose how the page reads your mail and press Connect my Gmail.** The choice is on the page when it opens. Claude asks for permission to use Gmail, if you chose the connector, and to use Claude from the page. Allow them.
 
 ## Use it
 
