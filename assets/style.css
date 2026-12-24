@@ -2379,3 +2379,40 @@ a.btn:hover {
     display: block;
   }
 }
+
+/* The mail-file fallback, spelled out as the steps the person takes. */
+.file-steps {
+  flex: 1 1 100%;
+  max-width: 78ch;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.file-steps[hidden] {
+  display: none;
+}
+
+.file-lead {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.file-lead strong {
+  color: var(--text);
+}
+
+.file-steps ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.file-steps input[type="file"] {
+  display: block;
+  margin-top: 6px;
+  max-width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+}

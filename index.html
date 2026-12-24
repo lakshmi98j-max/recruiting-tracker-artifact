@@ -69,11 +69,16 @@
               <span class="info-tip" id="days-info-tip" role="tooltip">How far back the page looks for mail. It reads conversations that had a message in this period, so 14 days finds anyone you wrote to or heard from in the last two weeks. A longer period finds older conversations and uses more of your Claude usage the first time. Later syncs only read what is new.</span>
             </span>
           </div>
-          <div id="sync-file-row" hidden>
-            <label for="sync-file">Mail file
-              <input type="file" id="sync-file" accept=".json,application/json">
-            </label>
-            <p class="details-note">This route takes a few steps on your own computer, so use it only if your Claude account cannot use connectors. A small script signs in to Gmail with your address and an app password and writes one file, <code>mail.json</code>, which you choose here. The password stays on your computer. The README walks through it.</p>
+          <div id="sync-file-row" class="file-steps" hidden>
+            <p class="file-lead"><strong>Nothing has been read yet.</strong> This is the route for accounts that cannot use connectors, and you do it yourself on your own computer. The page cannot do these steps for you.</p>
+            <ol>
+              <li><strong>Once:</strong> create a Google app password and save it, with your Gmail address, in the <code>mail-script</code> folder you downloaded. The README shows how.</li>
+              <li><strong>Each time you want fresh mail:</strong> run the script in that folder. It signs in to Gmail on your computer and makes a file called <code>mail.json</code>. The file holds your mail as of that moment and does not update itself.</li>
+              <li><strong>Then choose that file here:</strong>
+                <label for="sync-file" class="sr-only">Mail file</label>
+                <input type="file" id="sync-file" accept=".json,application/json">
+              </li>
+            </ol>
           </div>
         </div>
         <div class="sync-go" id="sync-go">

@@ -100,7 +100,9 @@ async function syncNow(page) {
   await page.click("#sync-alt");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
   assert.ok(await page.isVisible("#sync-file-row"));
-  assert.match(await page.textContent("#sync-file-row"), /takes a few steps on your own computer/);
+  assert.match(await page.textContent("#sync-file-row"), /Nothing has been read yet/);
+  assert.match(await page.textContent("#sync-file-row"), /The page cannot do these steps for you/);
+  assert.equal(await page.$$eval("#sync-file-row ol li", (items) => items.length), 3, "the fallback is spelled out as three steps");
   await page.click("#sync-alt");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Connect my Gmail");
   assert.ok(await page.isHidden("#sync-file-row"));
