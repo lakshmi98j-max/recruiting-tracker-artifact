@@ -62,7 +62,9 @@ async function syncNow(page) {
   assert.ok(await page.isHidden("#sync-button"), "one button, not two, before the first sync");
   assert.ok(await page.isHidden("#sync-options-toggle"), "no Options button while the options are already on the page");
   assert.ok(await page.isHidden("#account"), "no mailbox is shown as connected yet");
-  assert.equal(await page.$$eval("#sync-card button:not([hidden]):not(.info-btn)", (bs) => bs.filter((b) => b.offsetParent !== null).length), 1, "the card has exactly one action button");
+  assert.equal(await page.$$eval("#sync-card .btn:not([hidden])", (bs) => bs.filter((b) => b.offsetParent !== null).length), 1, "the card has exactly one action button");
+  assert.ok(await page.isHidden("#sync-source"), "no choice to make before connecting");
+  assert.ok(await page.isHidden("#sync-file-row"), "and no steps to read");
   assert.ok((await names(page)).includes("Maya Okafor"));
   assert.ok(await page.$$eval(".sample-tag", (t) => t.length > 3), "example records carry a tag");
   assert.match(await page.textContent("#store-state"), /examples are not saved/);
@@ -92,13 +94,16 @@ async function syncNow(page) {
   await page.click("#sync-title");
   assert.ok(await page.isHidden("#days-info-tip"), "a click elsewhere closes it");
 
-  say("how mail is read is a visible choice from the start");
-  assert.ok(await page.isVisible("#sync-options"));
+  say("the mail file is a fallback behind a link, not a step on the way");
   assert.ok(await page.isChecked("#source-connector"));
-  await page.check("#source-file");
+  assert.equal((await page.textContent("#sync-alt")).trim(), "My Claude account cannot use connectors");
+  await page.click("#sync-alt");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
-  await page.check("#source-connector");
+  assert.ok(await page.isVisible("#sync-file-row"));
+  assert.match(await page.textContent("#sync-file-row"), /takes a few steps on your own computer/);
+  await page.click("#sync-alt");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Connect my Gmail");
+  assert.ok(await page.isHidden("#sync-file-row"));
   assert.equal(await claudeCalls(page), 0, "nothing was read or asked yet");
   assert.deepEqual(await gmailCalls(page), []);
 
@@ -115,6 +120,9 @@ async function syncNow(page) {
   assert.ok(await page.isVisible("#sync-options-toggle"));
   assert.ok(await page.isHidden("#sync-connect"));
   assert.ok(await page.isHidden("#sync-options"));
+  await page.click("#sync-options-toggle");
+  assert.ok(await page.isVisible("#sync-source"), "once connected, Options lets you change how mail is read");
+  await page.click("#sync-options-toggle");
   let got = await names(page);
   assert.deepEqual(got.slice().sort(), ["Daniel Reyes", "Maya Okafor", "Priya Shah"], "the people come from the mail, the examples are gone: " + got);
   assert.deepEqual((await companies(page)).slice().sort(), ["Lakeside Health", "Northwind Labs"]);
@@ -280,7 +288,9 @@ async function syncNow(page) {
   ({ context, page } = await open(browser, { noConnector: true }));
   await page.waitForFunction(() => document.querySelector("#source-connector").disabled);
   assert.ok(await page.isChecked("#source-file"));
-  assert.match(await page.textContent("#source-connector-note"), /Not available here/);
+  assert.match(await detail(page), /no Gmail connector for this page/);
+  assert.ok(await page.isVisible("#sync-file-row"));
+  assert.ok(await page.isHidden("#sync-alt"), "no link back to a connector that is not there");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
   await page.click("#sync-connect");
   await cardState(page, "ask");

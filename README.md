@@ -22,7 +22,7 @@ Until you connect your mail, the page shows made-up example people, marked "Exam
 
 ## Two ways to give it your mail
 
-The page shows this choice when you first open it, above the Connect my Gmail button. Once connected, the page names the mailbox it reads at the top, and you can change the choice under Options.
+The Gmail connector is the normal way: press Connect my Gmail and allow it. The mail file is a fallback behind the link "My Claude account cannot use connectors", and it takes a few steps on your own computer. Once connected, the page names the mailbox it reads at the top, and you can change the choice under Options.
 
 | | Gmail connector | Mail file from your computer |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ You need Python 3, which macOS and most Linux systems already have.
    ```
 
    It writes `mail-script/mail.json`. Add `--days 7` for a different period.
-4. In the page, open Options, choose "A mail file from my computer", pick `mail.json` and press Sync.
+4. In the page, click "My Claude account cannot use connectors", pick `mail.json` and press Read my mail file. After the first time, the same choice is under Options.
 5. Delete `mail.json` afterwards. It holds the text of your recent mail.
 
 Some organisations switch off app passwords for their Google accounts. If Google does not offer you one, this route will not work for that mailbox.
@@ -100,7 +100,7 @@ Every person runs their own copy. A copy shared from someone else's account cann
 
    This is the route the author used and it works. Doing the same from a plain Claude chat with the files uploaded has not been tried yet.
 3. **Open the artifact** from the link Claude gives you. It is private to you.
-4. **Choose how the page reads your mail and press Connect my Gmail.** The choice is on the page when it opens. Claude asks for permission to use Gmail, if you chose the connector, and to use Claude from the page. Allow them.
+4. **Press Connect my Gmail.** Claude asks for permission to use Gmail and to use Claude from the page. Allow them. If your Claude account cannot use connectors, use the link beside the button instead.
 
 ## Use it
 

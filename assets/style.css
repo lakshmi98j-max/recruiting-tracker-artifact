@@ -2247,14 +2247,26 @@ a.btn:hover {
 /* One button under the choice of how mail is read, until the first sync. */
 .sync-go {
   display: flex;
+  align-items: center;
   justify-content: flex-start;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+
+.sync-alt {
+  font-size: 14px;
+}
+
+.sync-alt[hidden],
+.sync-source[hidden] {
+  display: none;
 }
 
 .sync-go[hidden] {
   display: none;
 }
 
-.sync-go .btn {
+.sync-go .btn-primary {
   height: 40px;
   padding: 0 22px;
   font-size: 16px;

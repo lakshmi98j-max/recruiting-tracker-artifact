@@ -43,7 +43,7 @@
         </div>
       </div>
       <form class="sync-options" id="sync-options" hidden novalidate>
-        <fieldset class="sync-source">
+        <fieldset class="sync-source" id="sync-source">
           <legend>How this page reads your mail</legend>
           <label class="choice" for="source-connector">
             <input type="radio" name="source" id="source-connector" value="connector" checked>
@@ -73,11 +73,12 @@
             <label for="sync-file">Mail file
               <input type="file" id="sync-file" accept=".json,application/json">
             </label>
-            <p class="details-note">In the folder you downloaded, run <code>python3 mail-script/gmail_sync.py</code>, then choose the <code>mail.json</code> file it writes. The README has the two-minute setup.</p>
+            <p class="details-note">This route takes a few steps on your own computer, so use it only if your Claude account cannot use connectors. A small script signs in to Gmail with your address and an app password and writes one file, <code>mail.json</code>, which you choose here. The password stays on your computer. The README walks through it.</p>
           </div>
         </div>
         <div class="sync-go" id="sync-go">
           <button class="btn btn-primary" type="button" id="sync-connect">Connect my Gmail</button>
+          <button class="link-btn sync-alt" type="button" id="sync-alt">My Claude account cannot use connectors</button>
         </div>
       </form>
       <div class="sync-summary" id="sync-summary" hidden></div>

@@ -13,6 +13,7 @@
   var el = {};
   var controller = null;
   var working = false;
+  var noConnector = false; // this account has no Gmail connector for the page
   var blocked = false;    // this view cannot sync at all
   var chosen = false;     // has the viewer picked a mail source, now or before
   var available = null;   // what this view can do, once probed
@@ -60,6 +61,11 @@
     el.go.hidden = !first;
     el.button.hidden = first || working;
     el.optionsToggle.hidden = first;
+    // Before the first sync there is one path: connect. The mail file is a
+    // fallback behind a link, for accounts that cannot use connectors.
+    el.sourceFieldset.hidden = first;
+    el.alt.hidden = !first || noConnector;
+    el.alt.textContent = source() === "file" ? "Use the Gmail connector instead" : "My Claude account cannot use connectors";
   }
 
   // The mailbox the tracker reads, once it is known.
@@ -121,8 +127,9 @@
         openOptions(false);
         return;
       }
-      setCard("examples", "Nothing here is yours yet: these people are made up",
-        "Connect your Gmail and the page replaces them with the people in your own mail. Your mail is read and never changed, and what it finds is saved in your Claude account only.");
+      setCard("examples", "Nothing here is yours yet: these people are made up", noConnector
+        ? "Your Claude account has no Gmail connector for this page, so one click is not possible here. Add the Gmail connector in Claude's settings and reload, or use a mail file from your computer, below."
+        : "Connect your Gmail and the page replaces them with the people in your own mail. Your mail is read and never changed, and what it finds is saved in your Claude account only.");
       // The choice of how mail is read is on the page from the start.
       chosen = true;
       openOptions(true);
@@ -338,6 +345,8 @@
     el.detail = byId("sync-detail");
     el.button = byId("sync-button");
     el.connect = byId("sync-connect");
+    el.alt = byId("sync-alt");
+    el.sourceFieldset = byId("sync-source");
     el.go = byId("sync-go");
     el.account = byId("account");
     el.stop = byId("sync-stop");
@@ -368,6 +377,10 @@
 
     el.button.addEventListener("click", startSync);
     el.connect.addEventListener("click", startSync);
+    el.alt.addEventListener("click", function () {
+      chosen = true;
+      setSource(source() === "file" ? "connector" : "file");
+    });
     el.stop.addEventListener("click", stopSync);
     el.optionsToggle.addEventListener("click", function () { openOptions(el.options.hidden); });
     el.sourceConnector.addEventListener("change", function () { chosen = true; reflectSource(); });
@@ -415,9 +428,11 @@
     engine.probe().then(function (found) {
       available = found;
       if (found.inside && !found.connector) {
+        noConnector = true;
         el.sourceConnector.disabled = true;
         el.connectorNote.textContent = "Not available here: your Claude account has no Gmail connector for this page. Use a mail file, or add the Gmail connector in Claude's settings and reload.";
-        if (!chosen || source() === "connector") setSource("file");
+        setSource("file");
+        if (!engine.busy && lastLoad) restingState(lastLoad);
       }
     });
 
