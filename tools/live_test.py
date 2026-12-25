@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Adds or removes the tracker's helper in the Claude desktop app's settings.
 
-The helper (mail-script/mail_server.py) is a small program the desktop app
-starts on this computer, so that a Claude artifact opened in the app can call
-it. This script only edits one entry in the app's settings file, and keeps a
-backup of the file before it changes it.
+The helper (mail_server.py) is a small program the desktop app starts on this
+computer, so that a Claude artifact opened in the app can call it. This script
+copies the helper into ~/.recruiting-tracker and adds one entry to the app's
+settings file, keeping a backup of that file before it changes it.
+
+The copy matters on a Mac: macOS does not let a program the app starts read
+files in Documents, Desktop or Downloads, so a helper left in the downloaded
+folder fails with "Operation not permitted".
 
     python3 tools/live_test.py setup     add the helper
     python3 tools/live_test.py status    say whether it is there
@@ -24,7 +28,20 @@ import time
 from pathlib import Path
 
 NAME = "recruiting-mail"
-SERVER = Path(__file__).resolve().parent.parent / "mail-script" / "mail_server.py"
+HERE = Path(__file__).resolve().parent
+INSTALL_DIR = Path.home() / ".recruiting-tracker"
+INSTALLED = INSTALL_DIR / "mail_server.py"
+
+
+def install_helper() -> Path:
+    """Put the helper where the desktop app is allowed to read it, and return its path."""
+    for source in (HERE / "mail_server.py", HERE.parent / "mail-script" / "mail_server.py"):
+        if source.is_file():
+            INSTALL_DIR.mkdir(parents=True, exist_ok=True)
+            if source.resolve() != INSTALLED.resolve():
+                shutil.copy2(source, INSTALLED)
+            return INSTALLED
+    sys.exit("live_test: mail_server.py was not found next to this script or in mail-script/. Nothing was changed.")
 
 
 def settings_dirs(explicit: str | None) -> list[Path]:
@@ -65,6 +82,9 @@ def main(argv=None) -> int:
     parser.add_argument("action", choices=["setup", "status", "remove"])
     parser.add_argument("--dir", help="the desktop app's data folder, if it is not in the usual place")
     args = parser.parse_args(argv)
+    server = install_helper() if args.action == "setup" else INSTALLED
+    if args.action == "setup":
+        print(f"The helper is at {server}.")
     for folder in settings_dirs(args.dir):
         path = folder / "claude_desktop_config.json"
         data = load(path)
@@ -73,7 +93,7 @@ def main(argv=None) -> int:
             print(f"{path}: the helper is {'set up' if NAME in servers else 'not set up'}.")
             continue
         if args.action == "setup":
-            servers[NAME] = {"command": sys.executable, "args": [str(SERVER)]}
+            servers[NAME] = {"command": sys.executable, "args": [str(server)]}
             data["mcpServers"] = servers
             save(path, data)
             print(f"Added the helper to {path}. A backup of the old file is next to it.")
@@ -85,6 +105,8 @@ def main(argv=None) -> int:
                 print(f"Removed the helper from {path}.")
             else:
                 print(f"{path}: the helper was not there.")
+    if args.action == "remove" and INSTALLED.exists() and HERE.resolve() != INSTALL_DIR.resolve():
+        INSTALLED.unlink()
     if args.action != "status":
         print("Quit the Claude desktop app completely and open it again for this to take effect.")
     return 0

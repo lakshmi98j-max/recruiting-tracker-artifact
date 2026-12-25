@@ -6,7 +6,7 @@ Run a connection test for the person. It checks whether a Claude artifact opened
 
 This changes one thing outside this folder: it adds one entry to the Claude desktop app's settings file, and keeps a backup. Tell the person that before you do it.
 
-1. **Add the helper to the desktop app**: run `python3 tools/live_test.py setup` (use `python` if `python3` is not found). Tell the person which settings file it changed. The helper is `mail-script/mail_server.py`: it only answers a test call and checks whether Gmail's mail server can be reached. It reads no mail and no sign-in file.
+1. **Add the helper to the desktop app**: run `python3 tools/live_test.py setup` (use `python` if `python3` is not found). It copies the helper into `~/.recruiting-tracker`, because macOS does not let the app's helper read files in Documents, Desktop or Downloads, and adds it to the app's settings. Tell the person which settings file it changed. The helper is `mail-script/mail_server.py`: it only answers a test call and checks whether Gmail's mail server can be reached. It reads no mail and no sign-in file.
 2. **Create the test page.** Publish the single file `tests/live/index.html` from this folder as a new artifact titled "Tracker connection test". If the person already has one with that title, publish it as a new version of that one.
 3. **Declare what the test page may use**, exactly:
    `{"sample": {}, "mcp": {"servers": [{"server": "host:recruiting-mail", "tools": ["ping", "gmail_reachable"]}]}}`
