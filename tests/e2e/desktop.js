@@ -83,7 +83,7 @@ function dump(db, collection) {
   assert.ok(toRead.find((t) => t.subject === "Fifteen minutes on healthcare strategy").messages[0].me, "the owner's own message is marked");
   fs.writeFileSync(work("readings.json"), JSON.stringify(READINGS));
   out = helper("pack", "--user", USER);
-  assert.match(out, /Packed: 4 threads read, 1 questions, 1 skipped, 0 drafts/);
+  assert.match(out, /Packed: 4 threads read, \d+ of them with a draft, 1 questions, 1 skipped, 0 more drafts/);
   const uploads = JSON.parse(fs.readFileSync(work("upload.json"), "utf8"));
   assert.equal(uploads.length, 1);
   assert.ok(uploads[0].path.startsWith(P + "lists/inbox/in_"), "saved in the person's own private area");

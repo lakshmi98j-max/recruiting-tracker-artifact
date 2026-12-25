@@ -483,7 +483,9 @@ def cmd_pack(args) -> None:
         uploads = []
     write_json(WORK / "upload.json", uploads)
 
-    print(f"Packed: {len(items)} threads read, {len(asks)} questions, {len(skips)} skipped, {len(draft_rows)} drafts.")
+    with_draft = sum(1 for item in items if isinstance(item["reading"].get("draft"), str) and item["reading"]["draft"].strip())
+    print(f"Packed: {len(items)} threads read, {with_draft} of them with a draft, {len(asks)} questions, "
+          f"{len(skips)} skipped, {len(draft_rows)} more drafts for people with no new mail.")
     if missing:
         print(f"{missing} threads had no reading in work/readings.json and will be looked at again next time.")
     if nothing:
