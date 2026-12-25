@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracker desktop check</title>
+  <meta name="claude:search" content="A small test page for the Recruiting tracker. It checks whether this Claude account can install an artifact as a desktop app, and whether that app can read a file on this computer and run a program. It shows a plain result under each step.">
+  <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+  <style>
+    /* One white card of numbered checks on a soft gray page; a result line under each. */
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f7; --surface: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8;
+      --accent: #0071e3; --good: #248a3d; --bad: #d70015;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { color-scheme: dark; --bg: #000000; --surface: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --line: #2e2e31; --accent: #0a84ff; --good: #30d158; --bad: #ff453a; }
+    }
+    :root[data-theme="dark"] { color-scheme: dark; --bg: #000000; --surface: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --line: #2e2e31; --accent: #0a84ff; --good: #30d158; --bad: #ff453a; }
+    :root[data-theme="light"] { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 44px 16px 48px; }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; text-wrap: balance; }
+    .lead { margin: 0 0 20px; color: var(--muted); }
+    .card { background: var(--surface); border-radius: 18px; padding: 6px 20px; }
+    .check { padding: 16px 0; border-top: 1px solid var(--line); }
+    .check:first-child { border-top: 0; }
+    .check h2 { margin: 0 0 4px; font-size: 17px; }
+    .check p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+    button { height: 34px; padding: 0 16px; border: 0; border-radius: 980px; background: var(--accent); color: #ffffff; font: inherit; font-size: 15px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
+    .result { margin: 10px 0 0; font-size: 14px; overflow-wrap: anywhere; min-height: 1.5em; }
+    .result.good { color: var(--good); font-weight: 600; }
+    .result.bad { color: var(--bad); font-weight: 600; }
+    .code { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tracker desktop check</h1>
+    <p class="lead">This checks whether the Recruiting tracker could sync from one button on this account, by running as a desktop app. Work down the steps and send a screenshot of the results.</p>
+    <div class="card">
+      <section class="check">
+        <h2>Where this page is running</h2>
+        <div class="result" id="r-where" role="status">Checking</div>
+      </section>
+      <section class="check">
+        <h2>1. Install this page as an app</h2>
+        <p>Works in the Claude desktop app. Claude shows its own dialog. Afterwards, open the app called "Tracker desktop check" and continue there.</p>
+        <button type="button" id="b-install">Install as app</button>
+        <div class="result" id="r-install" role="status"></div>
+      </section>
+      <section class="check">
+        <h2>2. Allow the app to use this computer</h2>
+        <p>Only inside the installed app. A dialog asks whether the app may read files and run programs.</p>
+        <button type="button" id="b-allow">Ask for access</button>
+        <div class="result" id="r-allow" role="status"></div>
+      </section>
+      <section class="check">
+        <h2>3. Read the mail file</h2>
+        <p>Looks for the mail file in the RecruitingTracker folder in your home folder and reports its size and age. It shows nothing from inside the file.</p>
+        <button type="button" id="b-read">Find my mail file</button>
+        <div class="result" id="r-read" role="status"></div>
+      </section>
+      <section class="check">
+        <h2>4. Run a program</h2>
+        <p>Asks the computer which version of Python it has. This is the kind of step the mail fetch needs.</p>
+        <button type="button" id="b-run">Run a harmless command</button>
+        <div class="result" id="r-run" role="status"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    (function () {
+      "use strict";
+      function byId(id) { return document.getElementById(id); }
+      function show(id, ok, text, code) {
+        var el = byId(id);
+        el.className = "result" + (ok === null ? "" : (ok ? " good" : " bad"));
+        el.textContent = text;
+        if (code) {
+          var extra = document.createElement("span");
+          extra.className = "code";
+          extra.textContent = code;
+          el.appendChild(extra);
+        }
+      }
+      function describe(err) {
+        if (!err) return "no details";
+        return String(err.message || err).slice(0, 300);
+      }
+      var ready = (window.claude && typeof window.claude.use === "function") ? window.claude.use("desktop") : Promise.resolve(null);
+      ready = ready.catch(function () { return null; });
+
+      function run(buttonId, resultId, work) {
+        byId(buttonId).addEventListener("click", function () {
+          var button = byId(buttonId);
+          button.disabled = true;
+          show(resultId, null, "Working");
+          ready.then(work).catch(function (err) { show(resultId, false, "It did not work.", describe(err)); })
+            .then(function () { button.disabled = false; });
+        });
+      }
+
+      ready.then(function (desktop) {
+        if (!desktop) { show("r-where", false, "Desktop apps are not available to this page here.", "claude.use(\"desktop\") gave nothing: the account or this view does not offer it"); return null; }
+        if (desktop.fs) { show("r-where", true, "Inside the installed app. Go to step 2."); return null; }
+        return desktop.install.state().then(function (state) {
+          if (state === "available") show("r-where", true, "In the Claude desktop app, and installing is offered. Do step 1.");
+          else if (state === "installed") show("r-where", true, "The app is already installed on this computer. Open \"Tracker desktop check\" from your apps and continue there.");
+          else show("r-where", false, "Installing is not offered in this view.", "install state: " + state + ". Open this page in the Claude desktop app, not a browser.");
+        });
+      }).catch(function (err) { show("r-where", false, "The check itself failed.", describe(err)); });
+
+      run("b-install", "r-install", function (desktop) {
+        if (!desktop || !desktop.install) { show("r-install", false, "This page cannot offer an install here.", "the desktop capability is not available in this view"); return null; }
+        if (desktop.fs) { show("r-install", true, "Already running as the installed app."); return null; }
+        return desktop.install.request().then(function (answer) {
+          show("r-install", answer === "installed", answer === "installed" ? "Installed. Open \"Tracker desktop check\" from your apps and continue with step 2 there." : "Not installed.", "answer: " + answer);
+        });
+      });
+
+      run("b-allow", "r-allow", function (desktop) {
+        if (!desktop || !desktop.permissions) { show("r-allow", false, "Only the installed app can ask for this.", "do step 1 first, then open the installed app"); return null; }
+        return desktop.permissions.request(["full-access"]).then(function (states) {
+          var state = states && states["full-access"];
+          show("r-allow", state === "granted", state === "granted" ? "Allowed." : "Not allowed.", "full-access: " + state);
+        });
+      });
+
+      run("b-read", "r-read", function (desktop) {
+        if (!desktop || !desktop.fs) { show("r-read", false, "Only the installed app can read files.", "do steps 1 and 2 first"); return null; }
+        return desktop.fs.stat("~/RecruitingTracker/mail.json").then(function (info) {
+          var hours = Math.round((Date.now() - info.mtimeMs) / 360000) / 10;
+          show("r-read", true, "Found the mail file: " + Math.round(info.size / 1024) + " KB, made " + hours + " hours ago.");
+        });
+      });
+
+      run("b-run", "r-run", function (desktop) {
+        if (!desktop || !desktop.childProcess) { show("r-run", false, "Only the installed app can run programs.", "do steps 1 and 2 first"); return null; }
+        return desktop.childProcess.exec("python3 --version", { timeout: 15000 }).then(function (out) {
+          var text = String(out.stdout || out.stderr || "").trim().slice(0, 80);
+          show("r-run", out.code === 0, out.code === 0 ? "It ran: " + text : "The command failed.", "exit code " + out.code);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
