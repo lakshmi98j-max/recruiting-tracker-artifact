@@ -15,12 +15,13 @@ What it does:
        windows (on a Mac) and saves them in the first folder. If this copy of
        the tracker already has a sign-in, it uses that one and asks nothing.
     3. Fetches your mail once, now.
-    4. On a Mac, sets a timer that does the same fetch every day.
+    4. On a Mac, sets a timer that does the same fetch several times a day,
+       and when the Mac wakes after missing one.
 
 It only reads mail. Nothing is sent, changed or deleted in Gmail. The mail
 stays on this computer and each fetch replaces it.
 
-    python3 tools/setup_daily_fetch.py                 set it up (daily at 08:00)
+    python3 tools/setup_daily_fetch.py                 set it up (08:00, and every two hours through the day)
     python3 tools/setup_daily_fetch.py --time 07:30    another time of day
     python3 tools/setup_daily_fetch.py --tracker SLUG --user ID   name the tracker artifact a sync saves into
     python3 tools/setup_daily_fetch.py --already-synced   the tracker already holds this mail: start from here
@@ -222,6 +223,14 @@ def launchctl(*args: str) -> int:
         return 127
 
 
+def fetch_hours(hour: int) -> list:
+    """The chosen hour, and every two hours through the day. A laptop is often
+    closed at any one time: macOS runs a time that passed during sleep once,
+    when the Mac wakes, so with several times a day the mail is fresh soon
+    after the lid opens, whenever that is."""
+    return sorted({hour} | set(range(6, 23, 2)))
+
+
 def set_timer(hour: int, minute: int) -> bool:
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     with open(PLIST, "wb") as fh:
@@ -229,7 +238,7 @@ def set_timer(hour: int, minute: int) -> bool:
             "Label": LABEL,
             "ProgramArguments": [sys.executable, str(DAILY)],
             "WorkingDirectory": str(PRIVATE),
-            "StartCalendarInterval": {"Hour": hour, "Minute": minute},
+            "StartCalendarInterval": [{"Hour": h, "Minute": minute} for h in fetch_hours(hour)],
             "RunAtLoad": False,
             "StandardOutPath": str(LOG),
             "StandardErrorPath": str(LOG),
@@ -323,8 +332,8 @@ def main(argv=None) -> int:
     print(f"Your mail is fetched. The mail file is at {MAIL}")
     if sys.platform == "darwin":
         if set_timer(hour, minute):
-            print(f"Your mail will be fetched every day at {hour:02d}:{minute:02d}, while this Mac is on. "
-                  "If it was asleep at that time, it is fetched when the Mac wakes.")
+            print(f"Your mail will be fetched at {hour:02d}:{minute:02d} and every two hours through the day. "
+                  "If the Mac was asleep at one of those times, it is fetched when the Mac wakes.")
         else:
             print("The daily timer could not be set. You can still fetch mail by double-clicking "
                   f'"{RUN_NOW.name}" in the {HOME_DIR.name} folder.')

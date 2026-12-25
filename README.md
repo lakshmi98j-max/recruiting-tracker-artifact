@@ -73,7 +73,7 @@ To have it happen each morning, type `/schedule` in a session opened in the `Rec
 
 - `RecruitingTracker` in your home folder: the folder a session opens. It holds the mail file, the files a sync reads (`sync/`), the sync instructions, and "Fetch mail now", which you can double-click for a fresh fetch at any moment.
 - `.recruiting-tracker` in your home folder, hidden: the mail script, your sign-in and the script's own record of what has reached the tracker. No session opens this folder.
-- A daily timer (a macOS LaunchAgent named `com.recruitingtracker.fetch`) at 08:00. If the Mac was asleep at that time, it runs when the Mac wakes.
+- A timer (a macOS LaunchAgent named `com.recruitingtracker.fetch`) at 08:00 and every two hours through the day. If the Mac was asleep at one of those times, it runs once when the Mac wakes, so the mail is fresh soon after you open the lid.
 
 Both folders are in your home folder and not in Documents or Downloads on purpose: macOS does not let a background job read or write there.
 
