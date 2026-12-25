@@ -336,6 +336,8 @@ async function syncNow(page) {
   assert.equal(ravi.thread_id, BigInt("1850123456789012345").toString(16));
   assert.equal(ravi.stage, "response_received");
   assert.equal((await page.textContent("#sync-button")).trim(), "Sync", "after the first sync the button is Sync");
+  assert.match(await detail(page), /^Last sync .+ at \d{1,2}[:.]\d{2}/, "the card gives the time of the sync");
+  assert.match(await page.textContent("#sync-summary"), /mail fetched/, "and when the mail file was made");
   say("the same file again finds nothing new");
   const callsBefore = await claudeCalls(page);
   await syncFromFile(page, "mail.json", mailFile);

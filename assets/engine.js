@@ -566,9 +566,10 @@
       await flush();
       meta.last_sync = today;
       meta.updated_at = today;
-      meta.last_summary = { date: today, counts: counts, lists: ctx.summary, source: source.name, note: null };
+      var fetched = source.name === "file" && options.file && options.file.generated_at ? String(options.file.generated_at) : null;
+      meta.last_summary = { date: today, at: new Date().toISOString(), fetched: fetched, counts: counts, lists: ctx.summary, source: source.name, note: null };
       await store.setMeta(meta);
-      return { ok: true, counts: counts, lists: ctx.summary, shape: shape, source: source.name };
+      return { ok: true, counts: counts, lists: ctx.summary, shape: shape, source: source.name, fetched: fetched };
     } catch (err) {
       // Keep what was finished, then report.
       var saved = false;
@@ -579,7 +580,7 @@
           await flush();
           if (ctx.meta) {
             ctx.meta.updated_at = today;
-            ctx.meta.last_summary = { date: today, counts: counts, lists: ctx.summary, source: source ? source.name : null, note: err && err.message ? err.message : String(err) };
+            ctx.meta.last_summary = { date: today, at: new Date().toISOString(), counts: counts, lists: ctx.summary, source: source ? source.name : null, note: err && err.message ? err.message : String(err) };
             if (counts.read || counts.sorted) ctx.meta.last_sync = today;
             await store.setMeta(ctx.meta);
             saved = true;
@@ -716,8 +717,10 @@
         R.seenSet(seen, thread.id, { s: R.signature(thread), r: U.oneLine(note, 80), d: last ? last.day : today }, dirtySeen);
       }
 
+      var fetchedAt = null; // when the newest of this mail was fetched on the computer
       for (var d = 0; d < docs.length; d++) {
         var doc = docs[d];
+        if (doc.created && /T\d\d:/.test(String(doc.created)) && (!fetchedAt || String(doc.created) > fetchedAt)) fetchedAt = String(doc.created);
         if (doc.account) { ctx.addMine(doc.account); meta.account = U.normEmail(doc.account); }
         if (doc.my_name && !meta.my_name) meta.my_name = U.oneLine(doc.my_name, 80);
         ctx.myName = meta.my_name || null;
@@ -793,9 +796,9 @@
       meta.source = "desktop";
       meta.last_sync = today;
       meta.updated_at = today;
-      meta.last_summary = { date: today, counts: counts, lists: ctx.summary, source: "desktop", note: null };
+      meta.last_summary = { date: today, at: new Date().toISOString(), fetched: fetchedAt, counts: counts, lists: ctx.summary, source: "desktop", note: null };
       await store.setMeta(meta);
-      return { ok: true, counts: counts, lists: ctx.summary, source: "desktop" };
+      return { ok: true, counts: counts, lists: ctx.summary, source: "desktop", fetched: fetchedAt };
     } catch (err) {
       throw err && err.userFacing ? err : stop("The new mail from your computer could not be applied: " + (err && err.message ? err.message : String(err)));
     } finally {

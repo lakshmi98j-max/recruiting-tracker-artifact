@@ -107,6 +107,15 @@
     return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
 
+  // "2:41 AM" for a moment today, "Dec 24, 2:41 AM" for another day.
+  function formatMoment(iso) {
+    var when = new Date(iso);
+    if (isNaN(when.getTime())) return "";
+    var time = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    var sameDay = when.toDateString() === new Date().toDateString();
+    return sameDay ? time : when.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + time;
+  }
+
   function restingState(detail) {
     lastLoad = detail || lastLoad || {};
     var meta = lastLoad.meta;
@@ -150,7 +159,9 @@
       if (c.other) bits.push(plural(c.other, "other todo"));
       if (c.asked) bits.push(plural(c.asked, "question") + " for you");
       if (c.left) bits.push(plural(c.left, "thread") + " still to read");
-      var when = "Last sync " + formatDay(meta.last_summary.date);
+      var clock = meta.last_summary.at ? new Date(meta.last_summary.at) : null;
+      var when = "Last sync " + formatDay(meta.last_summary.date) +
+        (clock && !isNaN(clock.getTime()) ? " at " + clock.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "");
       if (meta.last_summary.note) {
         setCard("error", when + " stopped early", meta.last_summary.note + (bits.length ? " Before that: " + bits.join(", ") + "." : ""));
       } else {
@@ -158,7 +169,7 @@
         if (account) setCard("ok", "Connected to " + account, when + ": " + found.charAt(0).toLowerCase() + found.slice(1));
         else setCard("ok", when, found);
       }
-      renderSummary(meta.last_summary.lists, c, null, meta.last_summary.source);
+      renderSummary(meta.last_summary.lists, c, null, meta.last_summary.source, meta.last_summary.fetched);
     } else {
       setCard("ok", "Your mail is not connected yet", source() === "file" ? "Press the button and choose your mail file." : "Connect your Gmail to read your recent mail.");
       el.summary.hidden = true;
@@ -203,7 +214,7 @@
     return wrap;
   }
 
-  function renderSummary(lists, counts, shape, from) {
+  function renderSummary(lists, counts, shape, from, fetched) {
     el.summary.textContent = "";
     lists = lists || {};
     var blocks = [
@@ -224,6 +235,7 @@
           (counts.skipped || 0) + " skipped", plural(counts.claude_calls || 0, "Claude call")];
       if (counts.drafts) parts.push(plural(counts.drafts, from === "desktop" ? "draft" : "follow-up draft"));
       if (counts.left) parts.push(counts.left + " left for the next sync");
+      if (fetched && formatMoment(fetched)) parts.push("mail fetched " + formatMoment(fetched));
       line.textContent = parts.join(" · ");
       if (shape && !(counts.listed > 0)) line.textContent += " · mail answer shape: " + shape;
       el.summary.appendChild(line);
@@ -300,7 +312,7 @@
       setWorking(false);
       if (from === "file") el.file.value = "";
       return app().reload().then(function () {
-        renderSummary(result.lists, result.counts, result.shape);
+        renderSummary(result.lists, result.counts, result.shape, from, result.fetched);
         if (result.counts.listed === 0) {
           setCard("ok", "No mail found", from === "file" ? "The mail file held no threads." : "Gmail returned no threads for that period. If that is wrong, the details below show what came back.");
         } else if (from === "file" && fileMade && Date.now() - fileMade > 36 * 3600 * 1000) {
@@ -349,7 +361,7 @@
       storageSet(KEY_SOURCE, "desktop");
       setSource("desktop");
       openOptions(false);
-      return app().reload().then(function () { renderSummary(result.lists, result.counts, null, "desktop"); });
+      return app().reload().then(function () { renderSummary(result.lists, result.counts, null, "desktop", result.fetched); });
     }).catch(function (err) {
       setWorking(false);
       var message = err && err.message ? err.message : String(err);

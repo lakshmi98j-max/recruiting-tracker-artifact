@@ -121,6 +121,8 @@ function oneSave(labels, readings, extra) {
   assert.equal(await page.textContent("#sync-title"), "Connected to sam.rivera@example.com");
   const names = await page.$$eval("#companies .co-person .co-name", (ns) => ns.map((n) => n.textContent.trim()));
   assert.deepEqual(names.slice().sort(), ["Maya Okafor", "Priya Shah"], "the examples are gone and the real people show: " + names);
+  assert.match(await page.textContent("#sync-detail"), /^Last sync .+ at \d{1,2}[:.]\d{2}/, "the card says when the sync happened, with the time");
+  assert.match(await page.textContent("#sync-summary"), /mail fetched \d{1,2}[:.]\d{2}/, "and when the mail was fetched on the computer");
   const calls = await page.evaluate(() => ({ gmail: window.__CALLS__.gmail.length, claude: window.__CALLS__.claude.length }));
   assert.deepEqual(calls, { gmail: 0, claude: 0 });
   let db = await page.evaluate(() => window.__mockDb.read());

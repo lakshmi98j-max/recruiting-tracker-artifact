@@ -372,7 +372,7 @@
       var questions = part.readings.questions && typeof part.readings.questions === "object" ? part.readings.questions : {};
       var stubs = part.stubs || {};
       var doc = {
-        id: part.readings.id, run: run, source: "desktop",
+        id: part.readings.id, run: run, source: "desktop", created: stubs.created || null,
         account: stubs.account || part.readings.account || null,
         my_name: stubs.my_name || part.readings.my_name || null,
         items: [], asks: [], skips: [], drafts: [], _ids: part.ids
