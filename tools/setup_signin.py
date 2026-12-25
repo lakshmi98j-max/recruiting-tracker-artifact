@@ -123,6 +123,19 @@ def main(argv=None) -> int:
     if state() == "ready" and "--again" not in args:
         print("Gmail sign-in: ready. Run with --again to replace it.")
         return 0
+    if "--again" not in args:
+        # The daily fetch keeps a sign-in in the home folder: use it, and ask nothing.
+        shared = Path.home() / "RecruitingTracker" / ".env"
+        if shared.is_file():
+            ENV.write_text(shared.read_text(encoding="utf-8"), encoding="utf-8")
+            if state() == "ready":
+                try:
+                    os.chmod(ENV, 0o600)
+                except OSError:
+                    pass
+                print("Gmail sign-in: ready. It is the one your daily mail fetch uses.")
+                return 0
+            ENV.unlink()
     if sys.platform == "darwin":
         try:
             with_windows()

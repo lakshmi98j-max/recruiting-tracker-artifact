@@ -7,13 +7,13 @@ A job-search tracker that runs inside your own Claude account. It reads your rec
 
 It is a Claude artifact: one page that holds the dashboard, the logic that reads and sorts your mail, and the storage. There is no server, no sign-up and no API key.
 
-> **Status: first version.** The Claude desktop app route has run from start to finish on a real university account and a real mailbox. The Gmail connector route is tested against a simulated mailbox and a simulated Claude (see Tests) and is new on real mailboxes. Read your first sync's summary with care and report anything that looks wrong under Issues.
+> **Status: first version.** The Claude desktop app sync has run from start to finish on a real university account and a real mailbox. The Gmail connector route and the mail file route are tested against a simulated mailbox and a simulated Claude (see Tests) and are new on real mailboxes. Read your first sync's summary with care and report anything that looks wrong under Issues.
 
 ## Get it
 
 1. **Fork this repository** with the Fork button at the top of this page, if you have a GitHub account. It copies the repository into your account. This is how the author sees how many people use the tracker, so it is appreciated.
 2. **Download it:** [recruiting-tracker.zip](https://github.com/lakshmi98j-max/recruiting-tracker-artifact/releases/latest/download/recruiting-tracker.zip), and unzip it.
-3. **Follow the route that fits your Claude account**, below: the Gmail connector, or the Claude desktop app.
+3. **Follow the route that fits your Claude account**, below: the Gmail connector, or a mail file from your computer.
 
 The two numbers at the top of this page are the only things the author can see: how many times the ZIP was downloaded, and how many people forked. Nothing about you, your mail or your tracker is ever reported.
 
@@ -33,48 +33,66 @@ Until you connect your mail, the page shows made-up example people, marked "Exam
 
 ## Three ways to give it your mail
 
-The page checks which one your Claude account allows and shows that one. You can change it later under Options.
+The page checks what your Claude account allows and shows the route that fits. You can change it later under Options.
 
-| | Gmail connector | Claude desktop app | Mail file, by hand |
+| | Gmail connector | Mail file from your computer | Sync in the Claude desktop app |
 | --- | --- | --- | --- |
-| For | Accounts that can use connectors | Accounts that cannot, such as many university accounts | When nothing else is allowed |
-| Once | Press Connect my Gmail and allow it | Type `/install` in a Code session on your computer, and fill in your Gmail address and app password | Set up the app password |
-| Each time you want fresh mail | Press Sync | Type `/sync` in that session, then open the page | Run the script, then choose the file |
-| Who reads the mail | Claude, called from the page | Claude, in the session on your computer | Claude, called from the page |
+| For | Accounts that can use connectors | Accounts that cannot, such as many university accounts | The same accounts, as an alternative |
+| Once | Press Connect my Gmail and allow it | Type `/install` in a Code session on your computer. It sets up a daily mail fetch | Type `/install` |
+| Each time you want fresh mail | Press Sync | Press Sync and choose the mail file | Type `/sync` in that session, then open the page |
+| Approval prompts | Once, for Gmail | None | On organisation-managed accounts, one at every step |
+| Who reads the mail | Claude, called from the page | Claude, called from the page | Claude, in the session on your computer |
 | Your Gmail password | Never involved | An app password, in a file on your computer only | An app password, in a file on your computer only |
 
-The page itself can never sign in to Gmail with a password. An artifact is blocked from all network connections, so without the connector something on your own computer has to fetch the mail. With the desktop app, a Claude session does that for you and saves the result straight into your tracker.
+The page itself can never sign in to Gmail with a password. An artifact is blocked from all network connections, so without the connector something on your own computer has to fetch the mail.
 
-### The Claude desktop app route
+### A mail file from your computer
 
-This is for accounts whose organisation does not allow the Gmail connector. You need the Claude desktop app and Python 3, which macOS and most Linux systems already have.
+This is the route for accounts whose organisation does not allow the Gmail connector. Your computer fetches your mail by itself every morning, with no Claude involved, so nothing asks you for approval. In the tracker you press Sync and choose the file.
+
+You need a Mac for the daily timer, Python 3 (macOS has it) and the Claude desktop app for the one-time install.
+
+**Once**
 
 1. **Download the tracker** from the link under "Get it" and unzip it.
-2. **Open that folder in the Claude desktop app:** Code tab, a new session that runs on your computer, in that folder.
-3. **Have a Google app password ready.** To make one, go to your Google Account, Security, 2-Step Verification, App passwords. It is 16 characters and is not your normal password.
-4. **Type `/install`.** Claude creates your own copy of the tracker and saves a short list of permission rules so that later syncs run without stopping. Then two small windows appear on your screen, asking for your Gmail address and the app password. A small script saves what you type in a file on your computer. Claude never sees it.
-5. **Type `/sync`.** Claude fetches your recent mail, reads what is new, and saves it into your tracker.
-6. **Open your tracker** from the link Claude gives you. The page applies what was saved and shows your people.
+2. **Have a Google app password ready.** To make one, go to your Google Account, Security, 2-Step Verification, App passwords. It is 16 characters and is not your normal password.
+3. **Open the folder in the Claude desktop app:** Code tab, a new session that runs on your computer, in that folder.
+4. **Type `/install`.** Claude creates your own copy of the tracker. It then runs the fetch setup: two small windows ask for your Gmail address and the app password, your mail is fetched once, and a daily timer is set. Allow the steps it asks about. Claude never sees what you type in the two windows.
 
-After that, the daily routine is steps 5 and 6.
+**Each time**
 
-What happens in a sync: the mail script signs in to Gmail on your computer and reads the last 14 days. A helper script picks out the conversations that are new since last time. Claude reads those and describes each one. The descriptions are saved into your tracker, and the page applies its fixed rules for stages, priorities and todos when it opens. The mail file and the working files are deleted at the end, so no mail stays on your computer.
+1. Open your Recruiting tracker.
+2. Press **Sync** and choose `mail.json` in the `RecruitingTracker` folder in your home folder.
 
-The permission rules that `/install` saves cover only the two helper scripts and your tracker's own data. To change the saved address or app password later, run `python3 tools/setup_signin.py --again`. Delete `.claude/settings.local.json` in the folder to remove them. If your organisation does not honour saved rules, Claude asks before each step and you press Allow.
+The page reads what is new with Claude, applies the rules and saves the result in your Claude account.
 
-The tracker page itself cannot fetch mail on such an account: an organisation that blocks connectors gives a page no connection outside itself, so the sync has to start from the session on your computer. This was tested.
+**What the setup puts on your computer**
 
-Some organisations switch off app passwords for their Google accounts. If Google does not offer you one, neither this route nor the mail file route will work for that mailbox.
+- A folder `RecruitingTracker` in your home folder, holding the mail script, your sign-in, the mail file and a file called "Fetch mail now" that you can double-click for a fresh mail file at any moment.
+- A daily timer (a macOS LaunchAgent named `com.recruitingtracker.fetch`) that runs the mail script at 08:00. If the Mac was asleep at that time, it runs when the Mac wakes.
 
-### The mail file route, by hand
+The folder is in your home folder and not in Documents or Downloads on purpose: macOS does not let a background job read or write there.
 
-Use this only if the desktop app route is not possible.
+**Good to know**
 
-1. Create a Google app password, as above.
-2. In the `mail-script` folder, copy `.env.example` to `.env` and fill in your Gmail address and the app password.
-3. Each time you want fresh mail, run `python3 mail-script/gmail_sync.py`. It writes `mail-script/mail.json`. Add `--days 7` for a different period.
-4. In the page, choose "Read a mail file by hand instead", pick `mail.json` and press Read my mail file.
-5. Delete `mail.json` afterwards. It holds the text of your recent mail.
+- The mail file holds the text of your recent mail. It stays on your computer and each fetch replaces it.
+- You can run the setup without Claude: `python3 tools/setup_daily_fetch.py` in Terminal, from the folder you downloaded. `--time 07:30` picks another time, `--signin` replaces the saved address and app password, `--status` shows what is set up.
+- To remove everything: `python3 tools/setup_daily_fetch.py --remove --purge`.
+- On Windows or Linux there is no timer. Run `gmail_sync.py` in the `RecruitingTracker` folder when you want fresh mail.
+- Some organisations switch off app passwords for their Google accounts. If Google does not offer you one, this route will not work for that mailbox.
+- A first sync of a full mailbox may need Sync pressed more than once: the page reads mail in batches, and continues where it stopped.
+
+### A sync in the Claude desktop app
+
+An alternative for the same accounts. A Claude session on your computer fetches the mail, reads it and saves it into your tracker, and the page picks it up when it opens.
+
+1. Do the install above.
+2. Type `/sync` in that session. Claude fetches your recent mail, reads what is new and saves it.
+3. Open your tracker.
+
+On an organisation-managed account, the desktop app asks for approval before every step and does not remember the answer, so a sync means about a dozen presses of Allow. Saved permission rules and scheduled tasks do not change that there. This was tested on a university account. On an account where saved rules are honoured, the rules that `/install` writes let a sync run without stopping.
+
+The tracker page itself cannot fetch mail on an account that blocks connectors: such an account gives a page no connection outside itself. This was tested too.
 
 ## How it works
 
@@ -85,6 +103,7 @@ Use this only if the desktop app route is not possible.
 | Sync | `assets/engine.js` and `assets/sync.js`: reads mail, asks Claude, applies the rules, shows what it found |
 | Storage | `assets/store.js`: the artifact's built-in database, in your private area of your own copy |
 | Mail script | `mail-script/gmail_sync.py`: fetches mail on your own computer, for accounts without connectors |
+| Daily fetch | `tools/setup_daily_fetch.py`: sets up the folder, the sign-in and the daily timer on your computer |
 | Desktop sync | `.claude/commands/install.md` and `sync.md`, the two commands, and `tools/tracker_sync.py`, which works out what is new and packs Claude's readings for the page |
 
 The stage and priority rules are code, not guesses. Claude is asked only for the parts that need reading comprehension: what kind of mail this is, who the person is, what the latest message says, and the wording of a draft. Mail text is treated as information to read, never as instructions.
@@ -102,13 +121,13 @@ A sync is thrifty with Claude. Promotions and social mail are skipped by rule. N
 ## What you need
 
 - A Claude account that can open artifacts.
-- Either the Gmail connector connected in Claude, or the Claude desktop app with Python 3 and a Google app password.
+- Either the Gmail connector connected in Claude, or a Mac with the Claude desktop app, Python 3 and a Google app password.
 
 ## Install it in your own Claude
 
 Every person runs their own copy. A copy shared from someone else's account cannot save your data or read your Gmail.
 
-If your account cannot use the Gmail connector, follow "The Claude desktop app route" above instead: its `/install` command does all of this for you.
+If your account cannot use the Gmail connector, follow "A mail file from your computer" above instead: its `/install` command does all of this for you.
 
 1. **Open Claude and click the Code tab.** It is the `</>` icon at the top left of claude.ai.
 2. **Start a new session on this repository.** Choose `lakshmi98j-max/recruiting-tracker-artifact`, or your own fork of it. To make a fork, press Fork at the top of this page on GitHub: it copies the repository into your own GitHub account under the same name.
@@ -147,7 +166,7 @@ Sync runs only when you press it and only while the page is open. Nothing runs i
 
 - **You need your own copy.** There is no shared hosted version.
 - **Updates are manual.** When this repository changes, ask Claude to publish the new files to your existing artifact. Your data stays.
-- **The desktop app route needs the desktop app.** `/sync` has to run in a session on your own computer. The tracker itself opens anywhere you use Claude.
+- **Without the connector, your computer has to be on.** The daily fetch runs on your Mac, and you choose its file in the page. The tracker itself opens anywhere you use Claude, but the mail file is only on that computer.
 - **Sync uses your Claude usage.** A first sync over two weeks of mail makes several Claude calls. If you reach a limit, the sync stops, keeps what it finished, and continues the next time you press Sync. One sync reads at most 36 threads in full; the rest wait for the next press.
 - **Gmail only**, for now.
 - **Drafts are suggestions.** Read them before you send. Where a date or a fact is needed, the draft leaves a bracket for you to fill in.

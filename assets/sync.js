@@ -34,8 +34,9 @@
     el.detail.textContent = detail || "";
   }
 
-  // Where mail comes from: "connector" (the Gmail connector), "desktop" (a
-  // session in the Claude desktop app saves it here) or "file" (by hand).
+  // Where mail comes from: "connector" (the Gmail connector), "file" (the
+  // viewer's computer fetches the mail into a file, chosen here) or "desktop"
+  // (a session in the Claude desktop app saves it here).
   function source() { return el.sourceDesktop.checked ? "desktop" : (el.sourceFile.checked ? "file" : "connector"); }
 
   function setSource(name) {
@@ -63,13 +64,13 @@
   function labelButtons() {
     var first = isFirst();
     var from = source();
-    el.connect.textContent = from === "file" ? "Read my mail file" : (from === "desktop" ? "Check for new mail" : "Connect my Gmail");
+    el.connect.textContent = from === "file" ? "Choose my mail file" : (from === "desktop" ? "Check for new mail" : "Connect my Gmail");
     el.button.textContent = from === "desktop" ? "Check for new mail" : "Sync";
     el.go.hidden = !first;
     el.button.hidden = first || working;
     el.optionsToggle.hidden = first;
-    // Before the first sync there is one path: connect. The mail file is a
-    // fallback behind a link, for accounts that cannot use connectors.
+    // Before the first sync there is one path: connect. The mail file is
+    // behind a link, for accounts that cannot use connectors.
     el.sourceFieldset.hidden = first;
     el.alt.hidden = !first || noConnector;
     el.alt.textContent = from === "connector" ? "My Claude account cannot use connectors" : "Use the Gmail connector instead";
@@ -135,7 +136,7 @@
         return;
       }
       setCard("examples", "Nothing here is yours yet: these people are made up", noConnector
-        ? "Your Claude account has no Gmail connector for this page. Your mail can come in through the Claude desktop app on your computer instead. The steps are below."
+        ? "Your Claude account has no Gmail connector for this page. Your computer can fetch your mail instead, and this page reads the file. The steps are below."
         : "Connect your Gmail and the page replaces them with the people in your own mail. Your mail is read and never changed, and what it finds is saved in your Claude account only.");
       // The choice of how mail is read is on the page from the start.
       chosen = true;
@@ -159,7 +160,7 @@
       }
       renderSummary(meta.last_summary.lists, c, null, meta.last_summary.source);
     } else {
-      setCard("ok", "Your mail is not connected yet", "Connect your Gmail to read your recent mail.");
+      setCard("ok", "Your mail is not connected yet", source() === "file" ? "Press the button and choose your mail file." : "Connect your Gmail to read your recent mail.");
       el.summary.hidden = true;
     }
     // Until a first sync has worked, the one button lives with the choices.
@@ -267,14 +268,18 @@
     if (from === "desktop") { checkInbox(false); return; }
     var days = parseInt(el.days.value, 10) || 14;
     var filePromise = Promise.resolve(null);
+    var fileMade = null; // when the chosen mail file was fetched
     if (from === "file") {
       var file = el.file.files && el.file.files[0];
       if (!file) {
-        openOptions(true);
-        setCard("ask", "Choose your mail file", "Run the mail script on your computer, then choose the mail.json file it wrote and press the button again.");
+        // One press opens the file chooser; choosing a file starts the sync.
+        el.file.click();
         return;
       }
-      filePromise = readFile(file);
+      filePromise = readFile(file).then(function (payload) {
+        fileMade = payload && payload.generated_at ? Date.parse(payload.generated_at) : null;
+        return payload;
+      });
     }
     storageSet(KEY_SOURCE, from);
     storageSet(KEY_DAYS, String(days));
@@ -298,10 +303,15 @@
         renderSummary(result.lists, result.counts, result.shape);
         if (result.counts.listed === 0) {
           setCard("ok", "No mail found", from === "file" ? "The mail file held no threads." : "Gmail returned no threads for that period. If that is wrong, the details below show what came back.");
+        } else if (from === "file" && fileMade && Date.now() - fileMade > 36 * 3600 * 1000) {
+          // An old file is read all the same, and the viewer is told.
+          setCard("ask", "That mail file is from " + new Date(fileMade).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+            "It was read, but newer mail is not in it. Your computer makes a fresh file each morning while it is on. To make one now, double-click \"Fetch mail now\" in your RecruitingTracker folder, then press Sync again.");
         }
       });
     }).catch(function (err) {
       setWorking(false);
+      if (from === "file") el.file.value = "";
       var partial = err && err.partial;
       var message = err && err.message ? err.message : String(err);
       return app().reload().then(function () {
@@ -426,7 +436,13 @@
     el.connect.addEventListener("click", startSync);
     el.alt.addEventListener("click", function () {
       chosen = true;
-      setSource(source() === "connector" ? "desktop" : "connector");
+      setSource(source() === "connector" ? "file" : "connector");
+    });
+    // Choosing a mail file starts the sync: no second button to press.
+    el.file.addEventListener("change", function () {
+      if (!el.file.files || !el.file.files[0]) return;
+      if (engine.busy || blocked) { el.file.value = ""; return; }
+      startSync();
     });
     byId("sync-use-file").addEventListener("click", function () { chosen = true; setSource("file"); });
     byId("sync-use-desktop").addEventListener("click", function () { chosen = true; setSource("desktop"); });
@@ -485,8 +501,8 @@
       if (found.inside && !found.connector) {
         noConnector = true;
         el.sourceConnector.disabled = true;
-        el.connectorNote.textContent = "Not available here: your Claude account has no Gmail connector for this page. Use a mail file, or add the Gmail connector in Claude's settings and reload.";
-        if (source() === "connector") setSource("desktop");
+        el.connectorNote.textContent = "Not available here: your Claude account has no Gmail connector for this page. Use a mail file from your computer, or add the Gmail connector in Claude's settings and reload.";
+        if (source() === "connector") setSource("file");
         if (!working && lastLoad) restingState(lastLoad);
       }
     });

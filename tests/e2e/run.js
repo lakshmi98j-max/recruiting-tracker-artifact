@@ -42,6 +42,15 @@ const P = "data/users/u_test/";
 
 // The one button that starts a sync: "Connect my Gmail" before the first
 // sync, "Sync" after it.
+// Press the button, choose a mail file in the chooser it opens, and wait for the sync that starts by itself.
+async function syncFromFile(page, name, payload) {
+  const button = (await page.isVisible("#sync-connect")) ? "#sync-connect" : "#sync-button";
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click(button)]);
+  await chooser.setFiles({ name: name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(payload)) });
+  await page.waitForFunction(() => document.querySelector("#sync-card").getAttribute("data-state") !== "working" && !window.TrackerEngine.busy && document.querySelector("#sync-stop").hidden);
+  await page.waitForSelector('body[data-loaded="true"]');
+}
+
 async function syncNow(page) {
   await page.click((await page.isVisible("#sync-connect")) ? "#sync-connect" : "#sync-button");
   await page.waitForSelector("#sync-stop", { state: "hidden", timeout: 20000 });
@@ -98,18 +107,19 @@ async function syncNow(page) {
   assert.ok(await page.isChecked("#source-connector"));
   assert.equal((await page.textContent("#sync-alt")).trim(), "My Claude account cannot use connectors");
   await page.click("#sync-alt");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Choose my mail file");
+  assert.ok(await page.isVisible("#sync-file-row"), "the mail file route comes first");
+  assert.match(await page.textContent("#sync-file-row"), /Your computer fetches your mail, and this page reads it/);
+  assert.match(await page.textContent("#sync-file-row"), /Nothing asks for approval/);
+  assert.equal(await page.$$eval("#sync-file-row ol li", (items) => items.length), 2, "set up once, then press and choose");
+  assert.ok(await page.isHidden("#sync-desktop-row"));
+  await page.click("#sync-use-desktop");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Check for new mail");
-  assert.ok(await page.isVisible("#sync-desktop-row"), "the desktop app route comes first");
+  assert.ok(await page.isVisible("#sync-desktop-row"));
   assert.match(await page.textContent("#sync-desktop-row"), /type \/sync in that session/);
   assert.ok(await page.isHidden("#sync-file-row"));
   await page.click("#sync-use-file");
-  assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
   assert.ok(await page.isVisible("#sync-file-row"));
-  assert.match(await page.textContent("#sync-file-row"), /Nothing has been read yet/);
-  assert.match(await page.textContent("#sync-file-row"), /The page cannot do these steps for you/);
-  assert.equal(await page.$$eval("#sync-file-row ol li", (items) => items.length), 3, "the by-hand route is spelled out as three steps");
-  await page.click("#sync-use-desktop");
-  assert.ok(await page.isVisible("#sync-desktop-row"));
   await page.click("#sync-alt");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Connect my Gmail");
   assert.ok(await page.isHidden("#sync-file-row"));
@@ -294,31 +304,29 @@ async function syncNow(page) {
   await context.close();
 
   // ------------------------------------------------------------------
-  say("no Gmail connector: the page says so and offers the desktop app, then the mail file");
+  say("no Gmail connector: the page says so and offers the mail file from the computer, then the desktop app");
   ({ context, page } = await open(browser, { noConnector: true }));
   await page.waitForFunction(() => document.querySelector("#source-connector").disabled);
-  assert.ok(await page.isChecked("#source-desktop"));
+  assert.ok(await page.isChecked("#source-file"));
   assert.match(await detail(page), /no Gmail connector for this page/);
-  assert.match(await detail(page), /Claude desktop app/);
-  assert.ok(await page.isVisible("#sync-desktop-row"));
+  assert.match(await detail(page), /Your computer can fetch your mail/);
+  assert.ok(await page.isVisible("#sync-file-row"));
   assert.ok(await page.isHidden("#sync-alt"), "no link back to a connector that is not there");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Choose my mail file");
+  await page.click("#sync-use-desktop");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Check for new mail");
   await page.click("#sync-connect");
   await cardState(page, "ask");
   assert.match(await title(page), /Nothing new from your computer/);
   assert.ok(await page.isVisible("#sync-connect"), "the button is still there to check again");
   await page.click("#sync-use-file");
-  assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
-  await page.click("#sync-connect");
-  await cardState(page, "ask");
-  assert.match(await title(page), /Choose your mail file/);
-  say("sync from a mail file written by the script");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Choose my mail file");
+  say("one press opens the file chooser, and choosing the file starts the sync");
   const iso = (days) => new Date(Date.now() - days * 86400000).toISOString();
-  const mailFile = { account: "sam.rivera@example.com", threads: [{
+  const mailFile = { generated_at: iso(0), account: "sam.rivera@example.com", threads: [{
     thread_id: "1850123456789012345", thread_url: "https://mail.google.com/mail/?authuser=sam.rivera@example.com#all/19ac6b8e4c2a1b79", subject: "Coffee next week", message_count: 1,
     messages: [{ date: iso(1), from: { name: "Ravi Kumar", email: "ravi@acme.example" }, to: [{ name: "Sam Rivera", email: "sam.rivera@example.com" }], cc: [], subject: "Coffee next week", is_me: false, body: "Would you like to grab a coffee next week?" }] }] };
-  await page.setInputFiles("#sync-file", { name: "mail.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(mailFile)) });
-  await syncNow(page);
+  await syncFromFile(page, "mail.json", mailFile);
   await cardState(page, "ok");
   assert.deepEqual(await names(page), ["Ravi Kumar"]);
   assert.deepEqual(await gmailCalls(page), [], "the connector is never called on the file route");
@@ -328,12 +336,27 @@ async function syncNow(page) {
   const ravi = Object.keys(stored).filter((k) => k.startsWith(P + "lists/contacts/")).map((k) => stored[k])[0];
   assert.equal(ravi.thread_id, BigInt("1850123456789012345").toString(16));
   assert.equal(ravi.stage, "response_received");
+  assert.equal((await page.textContent("#sync-button")).trim(), "Sync", "after the first sync the button is Sync");
+  say("the same file again finds nothing new");
+  const callsBefore = await claudeCalls(page);
+  await syncFromFile(page, "mail.json", mailFile);
+  await cardState(page, "ok");
+  assert.equal(await claudeCalls(page), callsBefore, "nothing is read twice");
+  say("an old mail file is read, and the page says it is old");
+  const oldFile = JSON.parse(JSON.stringify(mailFile));
+  oldFile.generated_at = iso(3);
+  oldFile.threads.push({ thread_id: "1850123456789012399", subject: "Intro call", message_count: 1,
+    messages: [{ date: iso(4), from: { name: "Lena Ortiz", email: "lena@harbor.example" }, to: [{ name: "Sam Rivera", email: "sam.rivera@example.com" }], cc: [], subject: "Intro call", is_me: false, body: "Happy to do an intro call. Are you free Thursday?" }] });
+  await syncFromFile(page, "mail.json", oldFile);
+  await cardState(page, "ask");
+  assert.match(await title(page), /That mail file is from/);
+  assert.match(await detail(page), /Fetch mail now/);
+  assert.deepEqual((await names(page)).sort(), ["Lena Ortiz", "Ravi Kumar"], "it was read all the same");
   say("a file that is not a mail file is refused, and nothing is lost");
-  await page.setInputFiles("#sync-file", { name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"hello": 1}') });
-  await syncNow(page);
+  await syncFromFile(page, "notes.json", { hello: 1 });
   await cardState(page, "error");
   assert.match(await detail(page), /not a mail file/);
-  assert.deepEqual(await names(page), ["Ravi Kumar"]);
+  assert.deepEqual((await names(page)).sort(), ["Lena Ortiz", "Ravi Kumar"]);
   await context.close();
 
   // ------------------------------------------------------------------

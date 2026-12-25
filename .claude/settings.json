@@ -8,7 +8,9 @@
       "Bash(python3 tools/setup_signin.py:*)",
       "Bash(python tools/setup_signin.py:*)",
       "Bash(python3 tools/live_test.py:*)",
-      "Bash(python tools/live_test.py:*)"
+      "Bash(python tools/live_test.py:*)",
+      "Bash(python3 tools/setup_daily_fetch.py:*)",
+      "Bash(python tools/setup_daily_fetch.py:*)"
     ],
     "deny": [
       "Read(mail-script/.env)",
