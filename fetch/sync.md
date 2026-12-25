@@ -17,9 +17,11 @@ Sync the owner's Recruiting tracker. You are in the RecruitingTracker folder. A 
 
 ## Steps
 
+0. **Check where you are.** Your working folder must be the RecruitingTracker folder itself: `sync/run.json` and `.claude/commands/sync.md` are read with paths relative to it. If your working folder is a different one, stop at once and tell the owner: this sync has to run in a session, or a scheduled task, whose folder is the RecruitingTracker folder in their home folder. Reading these files from another folder asks for approval at every file.
 1. **Read `sync/run.json`.**
    - If the file is missing, tell the owner the mail fetch has not run yet, that they can double-click "Fetch mail now" in this folder, and stop.
    - If `new_conversations` is 0, tell the owner there is nothing new since the last sync, and stop. Nothing is saved, so nothing asks for approval.
+   - Read `sync/done.json` if it exists. If its `run` is the same as `run` in `run.json`, this mail has already been synced: tell the owner there is nothing new until the next mail fetch, that they can double-click "Fetch mail now" for a fresh one, and stop.
    - Otherwise note `run` (call it RUN), `readings_doc_id` and the `previews` files.
 2. **Mark the sync as started.** Write `sync/working.json` as `{"run": "RUN"}`.
 3. **Find the tracker.** `run.json` has `tracker` with `slug` and `user`. Call the user id USER. If they are missing, find the artifact titled exactly "Recruiting tracker" that the owner owns and the owner's id in its data, with the artifact tools that only read, then write `tracker.json` as `{"slug": "...", "user": "..."}`. If there is no such artifact, tell the owner to run `/install` in the folder they downloaded, and stop.

@@ -67,7 +67,7 @@ You need a Mac for the daily timer, Python 3 (macOS has it) and the Claude deskt
 2. Allow the one save when it asks.
 3. Open your Recruiting tracker. It applies what was saved by itself.
 
-To have it happen each morning, make a scheduled task in the Claude desktop app for that folder, a little after the fetch time, with the instruction "Follow the steps in the file .claude/commands/sync.md in this folder", and set its permission mode to Accept edits. A notification then asks for the one approval. `/install` offers to create it.
+To have it happen each morning, type `/schedule` in a session opened in the `RecruitingTracker` folder. It makes a scheduled task in the Claude desktop app for that folder, a little after the fetch time. Then open the task under Scheduled, click Edit, check that its folder is RecruitingTracker and set its permission mode to Accept edits. A notification then asks for the one approval each morning. The task has to belong to that folder: one made from another folder asks for approval at every file it reads.
 
 **What the setup puts on your computer**
 

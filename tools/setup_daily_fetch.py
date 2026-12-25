@@ -174,6 +174,7 @@ def install_files() -> None:
         ("gmail_sync.py", ("mail-script",), SCRIPT),
         ("daily_fetch.py", ("fetch",), DAILY),
         ("sync.md", ("fetch",), HOME_DIR / ".claude" / "commands" / "sync.md"),
+        ("schedule.md", ("fetch",), HOME_DIR / ".claude" / "commands" / "schedule.md"),
         ("CLAUDE.md", ("fetch",), HOME_DIR / "CLAUDE.md"),
     ]
     for name, folders, target in wanted:
