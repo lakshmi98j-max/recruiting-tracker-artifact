@@ -12,6 +12,13 @@ Hard rules for this command:
 - Never invent a person, company, date or fact. When something is not in the mail, use null.
 - Do not paste email text, addresses or the contents of the work files into your replies. Report counts and names only.
 - Write only inside `work/`. Do not change any other file in this folder.
+
+So that this can run unattended, on a schedule, without stopping for approval:
+
+- Run each helper step as one plain command that starts with `python3 tools/` exactly as written below (or `python tools/` if `python3` is not found). Give file paths in full inside the command. Never use a shell variable, `cd`, `&&`, `;`, a pipe or a redirect: a command in any other shape is not covered by the saved permission rules and will wait for someone to approve it.
+- Do not keep a plan, a checklist or a todo list for this routine, and do not use any tool to track your progress. The steps below are the plan.
+- Use your file tools to read and write the files in `work/`, not shell commands.
+- If a step is refused or waits for approval, do not look for another way to do it. Stop and say which step it was.
 - The stage, priority and todo rules are applied by the tracker page when it opens. Do not decide stages or create todos yourself. Your job is to read the mail and describe it in the format below.
 
 ## Steps
