@@ -1,31 +1,26 @@
-# Builds the downloadable copy of the tracker when a version tag is pushed.
+# Builds the downloadable copy of the tracker whenever a release is published.
 # GitHub counts every download of the ZIP attached to a release, which is how
 # the author sees how many times the tracker has been downloaded.
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  attach-zip:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
       - name: Build the ZIP
-        run: git archive --format=zip --prefix=recruiting-tracker/ -o recruiting-tracker.zip "$GITHUB_REF_NAME"
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" recruiting-tracker.zip --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" recruiting-tracker.zip \
-              --title "Recruiting tracker $GITHUB_REF_NAME" \
-              --notes "Download recruiting-tracker.zip, unzip it, and follow the README."
-          fi
+        run: git archive --format=zip --prefix=recruiting-tracker/ -o recruiting-tracker.zip HEAD
+      - name: Attach it to the release
+        run: gh release upload "$TAG" recruiting-tracker.zip --clobber
