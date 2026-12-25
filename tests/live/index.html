@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracker connection test</title>
+  <meta name="claude:search" content="A small test page for the Recruiting tracker. It checks three things with three buttons: whether this page can use Claude, whether it can reach a helper on your own computer through the Claude desktop app, and whether that computer can reach Gmail. It shows a plain result under each button.">
+  <style>
+    /* One white card of three checks on a soft gray page; a result line under each. */
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f7; --surface: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8;
+      --accent: #0071e3; --good: #248a3d; --bad: #d70015;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { color-scheme: dark; --bg: #000000; --surface: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --line: #2e2e31; --accent: #0a84ff; --good: #30d158; --bad: #ff453a; }
+    }
+    :root[data-theme="dark"] { color-scheme: dark; --bg: #000000; --surface: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6; --line: #2e2e31; --accent: #0a84ff; --good: #30d158; --bad: #ff453a; }
+    :root[data-theme="light"] { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; text-wrap: balance; }
+    .lead { margin: 0 0 20px; color: var(--muted); }
+    .card { background: var(--surface); border-radius: 18px; padding: 6px 20px; }
+    .check { padding: 16px 0; border-top: 1px solid var(--line); }
+    .check:first-child { border-top: 0; }
+    .check h2 { margin: 0 0 4px; font-size: 17px; }
+    .check p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+    button { height: 34px; padding: 0 16px; border: 0; border-radius: 980px; background: var(--accent); color: #ffffff; font: inherit; font-size: 15px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
+    .result { margin: 10px 0 0; font-size: 14px; overflow-wrap: anywhere; min-height: 1.5em; }
+    .result.good { color: var(--good); font-weight: 600; }
+    .result.bad { color: var(--bad); font-weight: 600; }
+    .code { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tracker connection test</h1>
+    <p class="lead">Three checks, to see whether the Recruiting tracker could fetch mail from its own Sync button on this account. Open this page inside the Claude desktop app, press each button, and send a screenshot of the results.</p>
+    <div class="card">
+      <section class="check">
+        <h2>1. Can this page use Claude?</h2>
+        <p>The tracker asks Claude to read mail and write drafts. This asks it for one word.</p>
+        <button type="button" id="b-claude">Test Claude</button>
+        <div class="result" id="r-claude" role="status"></div>
+      </section>
+      <section class="check">
+        <h2>2. Can this page reach my computer?</h2>
+        <p>Through the Claude desktop app, a page can call a small helper on your own computer. This asks the helper to answer.</p>
+        <button type="button" id="b-computer">Test my computer</button>
+        <div class="result" id="r-computer" role="status"></div>
+      </section>
+      <section class="check">
+        <h2>3. Can my computer reach Gmail?</h2>
+        <p>The helper tries to open a connection to Gmail's mail server. It does not sign in and reads no mail.</p>
+        <button type="button" id="b-gmail">Test Gmail</button>
+        <div class="result" id="r-gmail" role="status"></div>
+      </section>
+      <section class="check">
+        <h2>What this page can see</h2>
+        <div class="result" id="r-seen" role="status">Checking</div>
+      </section>
+    </div>
+  </main>
+  <script>
+    (function () {
+      "use strict";
+      var SERVER = "host:recruiting-mail";
+      function byId(id) { return document.getElementById(id); }
+      function show(id, ok, text, code) {
+        var el = byId(id);
+        el.className = "result " + (ok ? "good" : "bad");
+        el.textContent = text;
+        if (code) {
+          var extra = document.createElement("span");
+          extra.className = "code";
+          extra.textContent = code;
+          el.appendChild(extra);
+        }
+      }
+      function describe(err) {
+        if (!err) return "no details";
+        return "code: " + (err.code || "none") + (err.message ? " | " + String(err.message).slice(0, 300) : "");
+      }
+      function use(name) {
+        if (!window.claude || typeof window.claude.use !== "function") return Promise.resolve(null);
+        return window.claude.use(name);
+      }
+      function run(buttonId, resultId, work) {
+        byId(buttonId).addEventListener("click", function () {
+          var button = byId(buttonId);
+          button.disabled = true;
+          byId(resultId).className = "result";
+          byId(resultId).textContent = "Working";
+          work().catch(function (err) { show(resultId, false, "It did not work.", describe(err)); })
+            .then(function () { button.disabled = false; });
+        });
+      }
+
+      run("b-claude", "r-claude", function () {
+        return use("sample").then(function (sample) {
+          if (!sample) { show("r-claude", false, "This page cannot use Claude here.", "the sample capability is not available in this view"); return null; }
+          return sample("Reply with only the word OK.", { cache: false }).then(function (answer) {
+            show("r-claude", true, "Yes. Claude answered: " + String(answer.text).slice(0, 40));
+          });
+        });
+      });
+
+      function callHelper(resultId, tool) {
+        return use("mcp").then(function (mcp) {
+          if (!mcp) { show(resultId, false, "This page cannot call anything outside itself here.", "the mcp capability is not available in this view"); return null; }
+          return mcp.callTool(SERVER, tool, {}, { cache: false }).then(function (result) {
+            var payload = result && result.payload && typeof result.payload === "object" ? result.payload : {};
+            var ok = payload.ok === true;
+            show(resultId, ok, (ok ? "Yes. " : "No. ") + String(payload.message || "The helper answered without a message.").slice(0, 200));
+          });
+        });
+      }
+      run("b-computer", "r-computer", function () { return callHelper("r-computer", "ping"); });
+      run("b-gmail", "r-gmail", function () { return callHelper("r-gmail", "gmail_reachable"); });
+
+      // What is listed for this page, without asking for anything.
+      use("mcp").then(function (mcp) {
+        if (!mcp) { byId("r-seen").textContent = "No outside connections are available to this page in this view."; return null; }
+        return mcp.listTools().then(function (listed) {
+          var servers = (listed && listed.servers) || [];
+          byId("r-seen").textContent = servers.length
+            ? servers.map(function (s) { return s.server + " (" + (s.kind || "connector") + ", " + s.authStatus + ", " + (s.tools ? s.tools.length : 0) + " tools)"; }).join("; ")
+            : "Nothing is listed for this page.";
+        });
+      }).catch(function (err) { byId("r-seen").textContent = "The list could not be read. " + describe(err); });
+    })();
+  </script>
+</body>
+</html>

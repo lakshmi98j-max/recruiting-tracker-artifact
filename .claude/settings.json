@@ -7,7 +7,9 @@
       "Bash(python mail-script/gmail_sync.py:*)",
       "Bash(python3 tools/tracker_sync.py:*)",
       "Bash(python tools/tracker_sync.py:*)",
-      "Bash(test -f mail-script/.env)"
+      "Bash(test -f mail-script/.env)",
+      "Bash(python3 tools/live_test.py:*)",
+      "Bash(python tools/live_test.py:*)"
     ],
     "deny": [
       "Read(mail-script/.env)",
