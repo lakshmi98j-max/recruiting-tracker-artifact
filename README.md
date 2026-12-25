@@ -7,7 +7,7 @@ A job-search tracker that runs inside your own Claude account. It reads your rec
 
 It is a Claude artifact: one page that holds the dashboard, the logic that reads and sorts your mail, and the storage. There is no server, no sign-up and no API key.
 
-> **Status: first version.** The rules, the whole page and the desktop sync are tested against a simulated mailbox and a simulated Claude (see Tests). It is new on real mailboxes, so read the first sync's summary with care and report anything that looks wrong under Issues.
+> **Status: first version.** The Claude desktop app route has run from start to finish on a real university account and a real mailbox. The Gmail connector route is tested against a simulated mailbox and a simulated Claude (see Tests) and is new on real mailboxes. Read your first sync's summary with care and report anything that looks wrong under Issues.
 
 ## Get it
 
@@ -61,6 +61,8 @@ After that, the daily routine is steps 5 and 6.
 What happens in a sync: the mail script signs in to Gmail on your computer and reads the last 14 days. A helper script picks out the conversations that are new since last time. Claude reads those and describes each one. The descriptions are saved into your tracker, and the page applies its fixed rules for stages, priorities and todos when it opens. The mail file and the working files are deleted at the end, so no mail stays on your computer.
 
 The permission rules that `/install` saves cover only the two helper scripts and your tracker's own data. To change the saved address or app password later, run `python3 tools/setup_signin.py --again`. Delete `.claude/settings.local.json` in the folder to remove them. If your organisation does not honour saved rules, Claude asks before each step and you press Allow.
+
+The tracker page itself cannot fetch mail on such an account: an organisation that blocks connectors gives a page no connection outside itself, so the sync has to start from the session on your computer. This was tested.
 
 Some organisations switch off app passwords for their Google accounts. If Google does not offer you one, neither this route nor the mail file route will work for that mailbox.
 
