@@ -17,8 +17,8 @@ Hard rules for this command:
 ## Steps
 
 1. **Find the tracker.** Find the artifact titled exactly "Recruiting tracker" that the person owns. If there is none, tell them to run `/install` first and stop. Get the person's id in that artifact's data from the artifact tools. Call it USER.
-2. **Check the mail sign-in exists**: `test -f mail-script/.env`. If it does not, tell the person to run `/install` and stop.
-3. **Fetch the mail**: `python3 mail-script/gmail_sync.py --quiet` (use `python` if `python3` is not found). If it fails, tell the person what it printed and stop. A wrong app password or address is fixed in `mail-script/.env`, by them.
+2. **Check the mail sign-in**: `python3 tools/setup_signin.py --check` (use `python` if `python3` is not found). It prints only whether the sign-in is ready. If it is not ready, run `python3 tools/setup_signin.py` with a ten-minute timeout: it asks the person for their Gmail address and app password in two small windows on their screen and saves them itself. Tell them to look for the windows. If it is still not ready afterwards, stop.
+3. **Fetch the mail**: `python3 tools/tracker_sync.py fetch`. If it fails, tell the person what it printed and stop. A wrong address or app password is replaced with `python3 tools/setup_signin.py --again`, which shows the two windows again.
 4. **Fetch what the tracker already knows.** With the artifact tool that lists database documents, saving each answer to a file instead of showing it, list these four collections and note the file each one is saved to. A collection with no documents may give no file: then pass nothing for it.
    - `data/users/USER/lists/contacts`
    - `data/users/USER/lists/seen`

@@ -51,8 +51,8 @@ This is for accounts whose organisation does not allow the Gmail connector. You 
 
 1. **Download the tracker** from the link under "Get it" and unzip it.
 2. **Open that folder in the Claude desktop app:** Code tab, a new session that runs on your computer, in that folder.
-3. **Type `/install`.** Claude creates your own copy of the tracker, saves a short list of permission rules so that later syncs run without stopping, and opens a small sign-in file for you.
-4. **Fill in the sign-in file:** your Gmail address and a Google app password. To make one, go to your Google Account, Security, 2-Step Verification, App passwords. It is 16 characters and is not your normal password. Save and close the file. Claude never reads it.
+3. **Have a Google app password ready.** To make one, go to your Google Account, Security, 2-Step Verification, App passwords. It is 16 characters and is not your normal password.
+4. **Type `/install`.** Claude creates your own copy of the tracker and saves a short list of permission rules so that later syncs run without stopping. Then two small windows appear on your screen, asking for your Gmail address and the app password. A small script saves what you type in a file on your computer. Claude never sees it.
 5. **Type `/sync`.** Claude fetches your recent mail, reads what is new, and saves it into your tracker.
 6. **Open your tracker** from the link Claude gives you. The page applies what was saved and shows your people.
 
@@ -60,7 +60,7 @@ After that, the daily routine is steps 5 and 6.
 
 What happens in a sync: the mail script signs in to Gmail on your computer and reads the last 14 days. A helper script picks out the conversations that are new since last time. Claude reads those and describes each one. The descriptions are saved into your tracker, and the page applies its fixed rules for stages, priorities and todos when it opens. The mail file and the working files are deleted at the end, so no mail stays on your computer.
 
-The permission rules that `/install` saves cover only the mail script, the helper script and your tracker's own data. Delete `.claude/settings.local.json` in the folder to remove them. If your organisation does not honour saved rules, Claude asks before each step and you press Allow.
+The permission rules that `/install` saves cover only the two helper scripts and your tracker's own data. To change the saved address or app password later, run `python3 tools/setup_signin.py --again`. Delete `.claude/settings.local.json` in the folder to remove them. If your organisation does not honour saved rules, Claude asks before each step and you press Allow.
 
 Some organisations switch off app passwords for their Google accounts. If Google does not offer you one, neither this route nor the mail file route will work for that mailbox.
 

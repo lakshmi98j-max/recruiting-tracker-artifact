@@ -493,6 +493,21 @@ def cmd_pack(args) -> None:
     print(json.dumps(uploads, indent=1))
 
 
+def cmd_fetch(args) -> None:
+    """Run the mail script, so that a sync never has to name the mail folder itself."""
+    import subprocess
+    if not (ROOT / "mail-script" / ".env").exists():
+        sys.exit("The Gmail sign-in is not set up yet. Run: python3 tools/setup_signin.py")
+    command = [sys.executable, str(ROOT / "mail-script" / "gmail_sync.py"), "--quiet"]
+    if args.days:
+        command += ["--days", str(args.days)]
+    done = subprocess.run(command, cwd=str(ROOT))
+    if done.returncode != 0:
+        sys.exit("The mail could not be fetched. If the address or app password is wrong, run: "
+                 "python3 tools/setup_signin.py --again")
+    print("FETCHED the mail from Gmail.")
+
+
 def cmd_clean(args) -> None:
     removed = []
     if WORK.exists():
@@ -519,6 +534,9 @@ def main(argv=None) -> int:
     pack.add_argument("--user", required=True, help="your id in the tracker's data, from the artifact tools")
     pack.add_argument("--mail", default=str(MAIL))
     pack.set_defaults(run=cmd_pack)
+    fetch = sub.add_parser("fetch", help="fetch recent mail from Gmail with the mail script")
+    fetch.add_argument("--days", type=int, help="how many days back to read (default 14)")
+    fetch.set_defaults(run=cmd_fetch)
     clean = sub.add_parser("clean", help="remove the mail file and the work folder")
     clean.set_defaults(run=cmd_clean)
     args = parser.parse_args(argv)
