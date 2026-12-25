@@ -1,5 +1,5 @@
 ---
-description: Fetch recent Gmail on this computer, read what is new, and save it into your Recruiting tracker artifact
+description: The older sync that runs commands in this folder. On accounts that ask before every command, use /sync in the RecruitingTracker folder instead
 ---
 
 Sync the person's Recruiting tracker from this computer. Work in the folder this session is open in, a copy of the recruiting-tracker-artifact repository. Keep the person informed in short plain sentences. Never use em dashes.

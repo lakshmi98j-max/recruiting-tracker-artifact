@@ -335,6 +335,81 @@
     return { threads: threads, account: normEmail(payload.account) };
   };
 
+  // A sync from the computer can arrive in parts, saved in one go: one
+  // document per conversation ("thread"), a list of every new conversation
+  // ("stubs") and what Claude made of them ("readings"). This puts the parts of
+  // a run back together into the single document the page applies. A run is
+  // complete once its readings are here. Parts of a run that never completed
+  // are dropped after three days.
+  R.assembleInbox = function (docs, nowMs) {
+    var whole = [];
+    var runs = {};
+    var order = [];
+    (docs || []).forEach(function (doc) {
+      if (!doc || !doc.id) return;
+      if (!doc.kind) { whole.push(Object.assign({}, doc, { _ids: [doc.id] })); return; }
+      var run = String(doc.run || "");
+      if (!runs[run]) { runs[run] = { ids: [], threads: {}, stubs: null, readings: null }; order.push(run); }
+      var part = runs[run];
+      part.ids.push(doc.id);
+      if (doc.kind === "thread" && doc.key && doc.thread) part.threads[String(doc.key)] = doc.thread;
+      else if (doc.kind === "stubs") part.stubs = doc;
+      else if (doc.kind === "readings") part.readings = doc;
+    });
+    var stale = [];
+    var waiting = 0;
+    order.forEach(function (run) {
+      var part = runs[run];
+      if (!part.readings) {
+        var m = /^r(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/.exec(run);
+        var made = m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0;
+        if (!made || nowMs - made > 3 * 86400000) stale = stale.concat(part.ids);
+        else waiting += 1;
+        return;
+      }
+      var labels = part.readings.labels && typeof part.readings.labels === "object" ? part.readings.labels : {};
+      var reads = part.readings.readings && typeof part.readings.readings === "object" ? part.readings.readings : {};
+      var questions = part.readings.questions && typeof part.readings.questions === "object" ? part.readings.questions : {};
+      var stubs = part.stubs || {};
+      var doc = {
+        id: part.readings.id, run: run, source: "desktop",
+        account: stubs.account || part.readings.account || null,
+        my_name: stubs.my_name || part.readings.my_name || null,
+        items: [], asks: [], skips: [], drafts: [], _ids: part.ids
+      };
+      var labelOf = function (key) {
+        var entry = labels[key];
+        return entry && typeof entry === "object" ? String(entry.label || "") : String(entry || "");
+      };
+      var whyOf = function (key) {
+        var entry = labels[key];
+        return entry && typeof entry === "object" ? entry.why : null;
+      };
+      Object.keys(part.threads).forEach(function (key) {
+        var reading = reads[key];
+        if (reading && typeof reading === "object" && reading.type) {
+          var item = { thread: part.threads[key], reading: reading };
+          if (questions[key]) item.question = questions[key];
+          doc.items.push(item);
+        } else if (labelOf(key) === "ask") {
+          doc.asks.push({ thread: part.threads[key], why: whyOf(key) });
+        }
+      });
+      (Array.isArray(stubs.threads) ? stubs.threads : []).forEach(function (stub) {
+        if (!Array.isArray(stub) || !stub[0]) return;
+        var key = String(stub[0]);
+        // Only what Claude said to skip is marked as seen. A conversation with no
+        // answer, or whose text did not arrive, stays unseen and comes again.
+        if (labelOf(key) === "skip") doc.skips.push([key, stub[1], stub[2], whyOf(key) || "nothing to track"]);
+      });
+      var drafts = part.readings.drafts;
+      if (Array.isArray(drafts)) doc.drafts = drafts;
+      else if (drafts && typeof drafts === "object") doc.drafts = Object.keys(drafts).map(function (id) { return { contact_id: id, draft: drafts[id] }; });
+      whole.push(doc);
+    });
+    return { docs: whole, stale: stale, waiting: waiting };
+  };
+
   // The names of the fields in a value, never the values: safe to show when
   // the mail did not arrive in the expected shape.
   R.shapeOf = function (value, depth) {

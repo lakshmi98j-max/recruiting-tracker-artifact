@@ -49,13 +49,13 @@
             <input type="radio" name="source" id="source-connector" value="connector" checked>
             <span><strong>My Gmail connector</strong><span class="choice-note" id="source-connector-note">Claude reads your mailbox through the Gmail connector on your account. Read only.</span></span>
           </label>
-          <label class="choice" for="source-file">
-            <input type="radio" name="source" id="source-file" value="file">
-            <span><strong>A mail file from my computer</strong><span class="choice-note">For accounts that cannot use connectors. Your computer fetches your mail every morning, and you choose the file here when you press Sync.</span></span>
-          </label>
           <label class="choice" for="source-desktop">
             <input type="radio" name="source" id="source-desktop" value="desktop">
-            <span><strong>A sync in the Claude desktop app</strong><span class="choice-note">Also for accounts that cannot use connectors. You type /sync in a session on your computer. On some accounts that session asks for approval at every step.</span></span>
+            <span><strong>A sync from my computer</strong><span class="choice-note">For accounts that cannot use connectors. Your computer fetches your mail each morning, and a Claude session saves what is new here. It asks you to allow one save.</span></span>
+          </label>
+          <label class="choice" for="source-file">
+            <input type="radio" name="source" id="source-file" value="file">
+            <span><strong>A mail file, chosen by hand</strong><span class="choice-note">For the same accounts. Your computer fetches your mail each morning, and you choose the file here when you press Sync.</span></span>
           </label>
         </fieldset>
         <div class="sync-fields">
@@ -73,23 +73,23 @@
               <span class="info-tip" id="days-info-tip" role="tooltip">How far back the page looks for mail. It reads conversations that had a message in this period, so 14 days finds anyone you wrote to or heard from in the last two weeks. A longer period finds older conversations and uses more of your Claude usage the first time. Later syncs only read what is new.</span>
             </span>
           </div>
-          <div id="sync-file-row" class="file-steps" hidden>
-            <p class="file-lead"><strong>Your computer fetches your mail, and this page reads it.</strong> This is the route for accounts that cannot use the Gmail connector. Nothing asks for approval along the way.</p>
+          <div id="sync-desktop-row" class="file-steps" hidden>
+            <p class="file-lead"><strong>Your computer fetches your mail, and Claude saves what is new here.</strong> This is the route for accounts that cannot use the Gmail connector.</p>
             <ol>
-              <li><strong>Once:</strong> set up the daily mail fetch on your computer. The README in the folder you downloaded shows the one step. It makes a folder called <code>RecruitingTracker</code> in your home folder and puts a fresh <code>mail.json</code> in it every morning.</li>
+              <li><strong>Once:</strong> open the folder you downloaded in the Claude desktop app, in the Code tab, as a session on your computer, and type <code>/install</code>.</li>
+              <li><strong>Each time you want fresh mail:</strong> open a session in the <code>RecruitingTracker</code> folder in your home folder and type <code>/sync</code>. It asks you to allow one save. A scheduled task can do this for you each morning.</li>
+              <li><strong>Then open this page.</strong> It picks up what was saved by itself. The button below checks again.</li>
+            </ol>
+            <p class="file-alt"><button type="button" class="link-btn" id="sync-use-file">Choose a mail file by hand instead</button></p>
+          </div>
+          <div id="sync-file-row" class="file-steps" hidden>
+            <p class="file-lead"><strong>Your computer fetches your mail, and you choose the file here.</strong> For accounts that cannot use the Gmail connector. Nothing asks for approval along the way.</p>
+            <ol>
+              <li><strong>Once:</strong> open the folder you downloaded in the Claude desktop app, in the Code tab, as a session on your computer, and type <code>/install</code>. It makes a folder called <code>RecruitingTracker</code> in your home folder and puts a fresh <code>mail.json</code> in it every morning.</li>
               <li><strong>Each time:</strong> press the button below and choose <code>mail.json</code> in that folder. The page reads what is new and saves it here.</li>
             </ol>
             <input type="file" id="sync-file" class="sr-only" accept=".json,application/json" aria-label="Mail file" tabindex="-1">
-            <p class="file-alt"><button type="button" class="link-btn" id="sync-use-desktop">Sync from the Claude desktop app instead</button></p>
-          </div>
-          <div id="sync-desktop-row" class="file-steps" hidden>
-            <p class="file-lead"><strong>Your mail comes in through the Claude desktop app.</strong> A session on your own computer fetches the mail, reads it and saves it here. On some accounts that session asks for approval at every step.</p>
-            <ol>
-              <li><strong>Once:</strong> open the folder you downloaded in the Claude desktop app, in the Code tab, as a session on your computer, and type <code>/install</code>.</li>
-              <li><strong>Each time you want fresh mail:</strong> type <code>/sync</code> in that session and let it finish.</li>
-              <li><strong>Then open this page.</strong> It picks up what was saved by itself. The button below checks again.</li>
-            </ol>
-            <p class="file-alt"><button type="button" class="link-btn" id="sync-use-file">Read a mail file from my computer instead</button></p>
+            <p class="file-alt"><button type="button" class="link-btn" id="sync-use-desktop">Sync from my computer instead</button></p>
           </div>
         </div>
         <div class="sync-go" id="sync-go">

@@ -198,7 +198,7 @@ function dump(db, collection) {
   await page.click("#sync-button");
   await page.waitForSelector('#sync-card[data-state="ask"]');
   assert.match(await page.textContent("#sync-title"), /Nothing new from your computer/);
-  assert.match(await page.textContent("#sync-detail"), /Type \/sync in the Claude desktop app/);
+  assert.match(await page.textContent("#sync-detail"), /type \/sync and allow the one save/);
 
   await browser.close();
   fs.rmSync(scratch, { recursive: true, force: true });

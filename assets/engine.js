@@ -678,8 +678,10 @@
     var today = store.todayIso();
     var counts = { listed: 0, fresh: 0, sorted: 0, read: 0, tracked: 0, skipped: 0, asked: 0, other: 0, drafts: 0, claude_calls: 0, left: 0 };
     try {
-      var docs = await store.readInbox();
-      if (!docs.length) return { ok: true, empty: true };
+      var assembled = R.assembleInbox(await store.readInbox(), Date.now());
+      for (var s = 0; s < assembled.stale.length; s++) await store.deleteInboxDoc(assembled.stale[s]);
+      var docs = assembled.docs;
+      if (!docs.length) return { ok: true, empty: true, waiting: assembled.waiting };
       log("Applying what your computer saved");
       if (store.state === "examples") store.leaveExamples();
       var loaded = await Promise.all([store.getMeta(), store.readList("contacts"), store.readList("todos"), store.readList("other"), store.readList("questions"), store.readSeen()]);
@@ -779,7 +781,8 @@
         ctx.preferences.forEach(function (p) { if (meta.draft_preferences.indexOf(p) === -1) meta.draft_preferences.push(p); });
         ctx.preferences = [];
         await flush();
-        await store.deleteInboxDoc(doc.id);
+        var used = Array.isArray(doc._ids) && doc._ids.length ? doc._ids : [doc.id];
+        for (var u = 0; u < used.length; u++) await store.deleteInboxDoc(used[u]);
       }
 
       // Time moving on: follow-ups that came due, calls that passed.

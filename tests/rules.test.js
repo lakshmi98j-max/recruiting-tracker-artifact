@@ -360,3 +360,31 @@ test("no em dashes reach the data", () => {
   R.applyThread(data, thread("z1", [{ from: "maya@northwind.com", name: "Maya Okafor", day: "2026-12-23" }]), person("maya@northwind.com", "Maya Okafor", "Northwind", { draft: "Hi Maya \u2014 thanks", excerpt: "One \u2014 two", gist: "Wrote \u2014 again" }), ctx);
   assert.ok(!/\u2014/.test(JSON.stringify(data)));
 });
+
+test("a sync saved in parts is put back together, and unfinished parts wait", () => {
+  const now = Date.UTC(2026, 11, 25, 9, 0, 0);
+  const t = (k) => ({ thread_id: k, subject: "s", message_count: 1, messages: [] });
+  const run = "r20261225T080000";
+  const out = R.assembleInbox([
+    { id: "in_whole", run: "x", items: [] },
+    { id: "in_" + run + "_t_a", run, kind: "thread", key: "a", thread: t("a") },
+    { id: "in_" + run + "_t_b", run, kind: "thread", key: "b", thread: t("b") },
+    { id: "in_" + run + "_stubs", run, kind: "stubs", account: "me@x.example", my_name: "Sam", threads: [["a", 1, "2026-12-24T10:00:00+00:00"], ["b", 1, "2026-12-24T11:00:00+00:00"], ["c", 2, "2026-12-24T12:00:00+00:00"], ["d", 1, "2026-12-24T13:00:00+00:00"]] },
+    { id: "in_" + run + "_readings", run, kind: "readings", labels: { a: { label: "recruiting" }, b: { label: "ask", why: "unclear" }, c: { label: "skip", why: "newsletter" } }, readings: { a: { type: "recruiting" } }, questions: { a: "q_0001" }, drafts: { c_0001: "Hi" } },
+    { id: "in_r20261220T080000_t_z", run: "r20261220T080000", kind: "thread", key: "z", thread: t("z") },
+    { id: "in_r20261225T083000_t_y", run: "r20261225T083000", kind: "thread", key: "y", thread: t("y") }
+  ], now);
+  assert.equal(out.docs.length, 2);
+  assert.deepEqual(out.docs[0]._ids, ["in_whole"], "a whole document passes through");
+  const doc = out.docs[1];
+  assert.equal(doc.account, "me@x.example");
+  assert.equal(doc.my_name, "Sam");
+  assert.equal(doc.items.length, 1);
+  assert.equal(doc.items[0].question, "q_0001");
+  assert.deepEqual(doc.asks.map((x) => x.why), ["unclear"]);
+  assert.deepEqual(doc.skips, [["c", 2, "2026-12-24T12:00:00+00:00", "newsletter"]], "only what was labelled skip is marked seen: d had no label and comes again");
+  assert.deepEqual(doc.drafts, [{ contact_id: "c_0001", draft: "Hi" }]);
+  assert.equal(doc._ids.length, 4, "every part of the run is removed together");
+  assert.deepEqual(out.stale, ["in_r20261220T080000_t_z"], "parts of a run that never finished are dropped after three days");
+  assert.equal(out.waiting, 1, "a recent run without its readings waits");
+});
