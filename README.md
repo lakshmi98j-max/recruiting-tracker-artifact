@@ -1,10 +1,21 @@
 # Recruiting Tracker for Claude
 
+[![Downloads](https://img.shields.io/github/downloads/lakshmi98j-max/recruiting-tracker-artifact/total?label=downloads)](https://github.com/lakshmi98j-max/recruiting-tracker-artifact/releases/latest)
+[![Forks](https://img.shields.io/github/forks/lakshmi98j-max/recruiting-tracker-artifact?label=forks&style=flat)](https://github.com/lakshmi98j-max/recruiting-tracker-artifact/forks)
+
 A job-search tracker that runs inside your own Claude account. It reads your recruiting email, keeps a list of the people you are talking to, tells you who is waiting on you, and writes draft replies. You send every email yourself.
 
 It is a Claude artifact: one page that holds the dashboard, the logic that reads and sorts your mail, and the storage. There is no server, no sign-up and no API key.
 
 > **Status: first version.** The rules, the whole page and the desktop sync are tested against a simulated mailbox and a simulated Claude (see Tests). It is new on real mailboxes, so read the first sync's summary with care and report anything that looks wrong under Issues.
+
+## Get it
+
+1. **Fork this repository** with the Fork button at the top of this page, if you have a GitHub account. It copies the repository into your account. This is how the author sees how many people use the tracker, so it is appreciated.
+2. **Download it:** [recruiting-tracker.zip](https://github.com/lakshmi98j-max/recruiting-tracker-artifact/releases/latest/download/recruiting-tracker.zip), and unzip it.
+3. **Follow the route that fits your Claude account**, below: the Gmail connector, or the Claude desktop app.
+
+The two numbers at the top of this page are the only things the author can see: how many times the ZIP was downloaded, and how many people forked. Nothing about you, your mail or your tracker is ever reported.
 
 ## What it does
 
@@ -38,7 +49,7 @@ The page itself can never sign in to Gmail with a password. An artifact is block
 
 This is for accounts whose organisation does not allow the Gmail connector. You need the Claude desktop app and Python 3, which macOS and most Linux systems already have.
 
-1. **Download this repository** (Code, then Download ZIP) and unzip it.
+1. **Download the tracker** from the link under "Get it" and unzip it.
 2. **Open that folder in the Claude desktop app:** Code tab, a new session that runs on your computer, in that folder.
 3. **Type `/install`.** Claude creates your own copy of the tracker, saves a short list of permission rules so that later syncs run without stopping, and opens a small sign-in file for you.
 4. **Fill in the sign-in file:** your Gmail address and a Google app password. To make one, go to your Google Account, Security, 2-Step Verification, App passwords. It is 16 characters and is not your normal password. Save and close the file. Claude never reads it.
