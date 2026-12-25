@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit(work/**)",
+      "Bash(python3 mail-script/gmail_sync.py:*)",
+      "Bash(python mail-script/gmail_sync.py:*)",
+      "Bash(python3 tools/tracker_sync.py:*)",
+      "Bash(python tools/tracker_sync.py:*)",
+      "Bash(test -f mail-script/.env)"
+    ],
+    "deny": [
+      "Read(mail-script/.env)",
+      "Bash(cat mail-script/.env:*)",
+      "Bash(head mail-script/.env:*)",
+      "Bash(tail mail-script/.env:*)"
+    ]
+  }
+}

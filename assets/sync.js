@@ -13,6 +13,7 @@
   var el = {};
   var controller = null;
   var working = false;
+  var inboxChecked = false; // the desktop inbox is looked at once per visit
   var noConnector = false; // this account has no Gmail connector for the page
   var blocked = false;    // this view cannot sync at all
   var chosen = false;     // has the viewer picked a mail source, now or before
@@ -33,18 +34,22 @@
     el.detail.textContent = detail || "";
   }
 
-  function source() { return el.sourceFile.checked ? "file" : "connector"; }
+  // Where mail comes from: "connector" (the Gmail connector), "desktop" (a
+  // session in the Claude desktop app saves it here) or "file" (by hand).
+  function source() { return el.sourceDesktop.checked ? "desktop" : (el.sourceFile.checked ? "file" : "connector"); }
 
   function setSource(name) {
+    el.sourceDesktop.checked = name === "desktop";
     el.sourceFile.checked = name === "file";
-    el.sourceConnector.checked = name !== "file";
+    el.sourceConnector.checked = name !== "file" && name !== "desktop";
     reflectSource();
   }
 
   function reflectSource() {
-    var file = source() === "file";
-    el.fileRow.hidden = !file;
-    el.daysLabel.hidden = file;
+    var from = source();
+    el.fileRow.hidden = from !== "file";
+    el.desktopRow.hidden = from !== "desktop";
+    el.daysLabel.hidden = from !== "connector";
     labelButtons();
   }
 
@@ -57,7 +62,9 @@
   // read. After it, the card has Sync and Options.
   function labelButtons() {
     var first = isFirst();
-    el.connect.textContent = source() === "file" ? "Read my mail file" : "Connect my Gmail";
+    var from = source();
+    el.connect.textContent = from === "file" ? "Read my mail file" : (from === "desktop" ? "Check for new mail" : "Connect my Gmail");
+    el.button.textContent = from === "desktop" ? "Check for new mail" : "Sync";
     el.go.hidden = !first;
     el.button.hidden = first || working;
     el.optionsToggle.hidden = first;
@@ -65,7 +72,7 @@
     // fallback behind a link, for accounts that cannot use connectors.
     el.sourceFieldset.hidden = first;
     el.alt.hidden = !first || noConnector;
-    el.alt.textContent = source() === "file" ? "Use the Gmail connector instead" : "My Claude account cannot use connectors";
+    el.alt.textContent = from === "connector" ? "My Claude account cannot use connectors" : "Use the Gmail connector instead";
   }
 
   // The mailbox the tracker reads, once it is known.
@@ -128,7 +135,7 @@
         return;
       }
       setCard("examples", "Nothing here is yours yet: these people are made up", noConnector
-        ? "Your Claude account has no Gmail connector for this page, so one click is not possible here. Add the Gmail connector in Claude's settings and reload, or use a mail file from your computer, below."
+        ? "Your Claude account has no Gmail connector for this page. Your mail can come in through the Claude desktop app on your computer instead. The steps are below."
         : "Connect your Gmail and the page replaces them with the people in your own mail. Your mail is read and never changed, and what it finds is saved in your Claude account only.");
       // The choice of how mail is read is on the page from the start.
       chosen = true;
@@ -150,7 +157,7 @@
         if (account) setCard("ok", "Connected to " + account, when + ": " + found.charAt(0).toLowerCase() + found.slice(1));
         else setCard("ok", when, found);
       }
-      renderSummary(meta.last_summary.lists, c, null);
+      renderSummary(meta.last_summary.lists, c, null, meta.last_summary.source);
     } else {
       setCard("ok", "Your mail is not connected yet", "Connect your Gmail to read your recent mail.");
       el.summary.hidden = true;
@@ -195,7 +202,7 @@
     return wrap;
   }
 
-  function renderSummary(lists, counts, shape) {
+  function renderSummary(lists, counts, shape, from) {
     el.summary.textContent = "";
     lists = lists || {};
     var blocks = [
@@ -210,9 +217,11 @@
     if (counts) {
       var line = document.createElement("div");
       line.className = "sum-counts";
-      var parts = [plural(counts.listed || 0, "thread") + " listed", (counts.fresh || 0) + " new or changed", (counts.read || 0) + " read in full",
-        (counts.skipped || 0) + " skipped", plural(counts.claude_calls || 0, "Claude call")];
-      if (counts.drafts) parts.push(plural(counts.drafts, "follow-up draft"));
+      var parts = from === "desktop"
+        ? [plural(counts.fresh || 0, "thread") + " from your computer", (counts.read || 0) + " read in full", (counts.skipped || 0) + " skipped"]
+        : [plural(counts.listed || 0, "thread") + " listed", (counts.fresh || 0) + " new or changed", (counts.read || 0) + " read in full",
+          (counts.skipped || 0) + " skipped", plural(counts.claude_calls || 0, "Claude call")];
+      if (counts.drafts) parts.push(plural(counts.drafts, from === "desktop" ? "draft" : "follow-up draft"));
       if (counts.left) parts.push(counts.left + " left for the next sync");
       line.textContent = parts.join(" · ");
       if (shape && !(counts.listed > 0)) line.textContent += " · mail answer shape: " + shape;
@@ -255,6 +264,7 @@
       return;
     }
     var from = source();
+    if (from === "desktop") { checkInbox(false); return; }
     var days = parseInt(el.days.value, 10) || 14;
     var filePromise = Promise.resolve(null);
     if (from === "file") {
@@ -298,6 +308,41 @@
         setCard(err && err.code === "cancelled" ? "ok" : "error", err && err.code === "cancelled" ? "Sync stopped" : "The sync did not finish", message);
         if (partial && partial.lists) renderSummary(partial.lists, partial.counts, partial.shape);
       });
+    });
+  }
+
+  // Mail saved by a sync in the Claude desktop app is applied here. It is
+  // checked once when the page opens, and again when the viewer asks.
+  function checkInbox(auto) {
+    if (engine.busy || blocked) return Promise.resolve();
+    if (!auto) {
+      setWorking(true);
+      el.summary.hidden = true;
+      setCard("working", "Checking", "Looking for mail saved by your computer");
+    }
+    return engine.applyInbox({
+      onProgress: function (text) {
+        if (!working) setWorking(true);
+        setCard("working", "Updating", text);
+      }
+    }).then(function (result) {
+      setWorking(false);
+      if (result.empty) {
+        if (auto) return null;
+        restingState(lastLoad);
+        setCard("ask", "Nothing new from your computer", "Type /sync in the Claude desktop app session on your computer and let it finish, then press the button again.");
+        if (isFirst()) openOptions(true);
+        return null;
+      }
+      chosen = true;
+      storageSet(KEY_SOURCE, "desktop");
+      setSource("desktop");
+      openOptions(false);
+      return app().reload().then(function () { renderSummary(result.lists, result.counts, null, "desktop"); });
+    }).catch(function (err) {
+      setWorking(false);
+      var message = err && err.message ? err.message : String(err);
+      return app().reload().then(function () { setCard("error", "The new mail was not applied", message); });
     });
   }
 
@@ -354,6 +399,8 @@
     el.optionsToggle = byId("sync-options-toggle");
     el.sourceConnector = byId("source-connector");
     el.sourceFile = byId("source-file");
+    el.sourceDesktop = byId("source-desktop");
+    el.desktopRow = byId("sync-desktop-row");
     el.connectorNote = byId("source-connector-note");
     el.days = byId("sync-days");
     el.daysLabel = byId("sync-days-row");
@@ -371,7 +418,7 @@
 
     var savedSource = storageGet(KEY_SOURCE);
     var savedDays = storageGet(KEY_DAYS);
-    if (savedSource === "file" || savedSource === "connector") { chosen = true; setSource(savedSource); }
+    if (savedSource === "file" || savedSource === "connector" || savedSource === "desktop") { chosen = true; setSource(savedSource); }
     if (savedDays && /^(3|7|14|30)$/.test(savedDays)) el.days.value = savedDays;
     reflectSource();
 
@@ -379,8 +426,11 @@
     el.connect.addEventListener("click", startSync);
     el.alt.addEventListener("click", function () {
       chosen = true;
-      setSource(source() === "file" ? "connector" : "file");
+      setSource(source() === "connector" ? "desktop" : "connector");
     });
+    byId("sync-use-file").addEventListener("click", function () { chosen = true; setSource("file"); });
+    byId("sync-use-desktop").addEventListener("click", function () { chosen = true; setSource("desktop"); });
+    el.sourceDesktop.addEventListener("change", function () { chosen = true; reflectSource(); });
     el.stop.addEventListener("click", stopSync);
     el.optionsToggle.addEventListener("click", function () { openOptions(el.options.hidden); });
     el.sourceConnector.addEventListener("change", function () { chosen = true; reflectSource(); });
@@ -412,13 +462,18 @@
     document.addEventListener("tracker:loaded", function (event) {
       var detail = event.detail || {};
       // A source used on another device is remembered with the data.
-      if (!chosen && detail.meta && (detail.meta.source === "file" || detail.meta.source === "connector")) {
+      if (!chosen && detail.meta && (detail.meta.source === "file" || detail.meta.source === "connector" || detail.meta.source === "desktop")) {
         chosen = true;
         setSource(detail.meta.source);
         if (detail.meta.days && /^(3|7|14|30)$/.test(String(detail.meta.days))) el.days.value = String(detail.meta.days);
       }
       el.deleteData.hidden = detail.storeState !== "own";
-      if (!engine.busy) restingState(detail);
+      if (!working) restingState(detail);
+      // Once per visit: pick up anything a desktop sync saved since last time.
+      if (!inboxChecked && store.canSave && detail.storeState !== "unreachable") {
+        inboxChecked = true;
+        checkInbox(true);
+      }
     });
     document.addEventListener("tracker:rewrite", onRewrite);
     // The data may have loaded before this script was ready to hear about it.
@@ -431,8 +486,8 @@
         noConnector = true;
         el.sourceConnector.disabled = true;
         el.connectorNote.textContent = "Not available here: your Claude account has no Gmail connector for this page. Use a mail file, or add the Gmail connector in Claude's settings and reload.";
-        setSource("file");
-        if (!engine.busy && lastLoad) restingState(lastLoad);
+        if (source() === "connector") setSource("desktop");
+        if (!working && lastLoad) restingState(lastLoad);
       }
     });
 

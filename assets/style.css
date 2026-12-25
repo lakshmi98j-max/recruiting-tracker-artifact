@@ -2416,3 +2416,8 @@ a.btn:hover {
   font: inherit;
   font-size: 13.5px;
 }
+
+.file-alt {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+}

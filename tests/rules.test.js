@@ -275,6 +275,20 @@ test("a follow-up todo made after the owner's last message survives a re-read of
   assert.equal(data.todos.length, 1);
 });
 
+test("a thread applied again with no new message refreshes the draft and leaves one history line", () => {
+  const { data, ctx } = fresh();
+  const t = thread("r1", [{ from: "maya@northwind.com", name: "Maya Okafor", day: "2026-12-23" }]);
+  R.applyThread(data, t, person("maya@northwind.com", "Maya Okafor", "Northwind", { events: ["Maya asked for times"], draft: "first" }), ctx);
+  const again = R.newContext(TODAY, ctx.meta);
+  again.replay = true;
+  R.applyThread(data, t, person("maya@northwind.com", "Maya Okafor", "Northwind", { events: ["Maya asked for times"], draft: "second" }), again);
+  const c = data.contacts[0];
+  assert.equal(c.draft_reply, "second");
+  assert.equal(c.history.filter((h) => h.event === "Maya asked for times").length, 1);
+  assert.equal(again.summary.who_wrote.length, 0);
+  assert.equal(data.todos.length, 1);
+});
+
 test("stageFor", () => {
   assert.equal(R.stageFor({ stage: "closed", last_touch: "2026-12-01", last_touch_by: "me" }, TODAY), "closed");
   assert.equal(R.stageFor({ stage: "emailed" }, TODAY), "to_reach_out");

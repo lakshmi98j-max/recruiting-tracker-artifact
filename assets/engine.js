@@ -515,7 +515,10 @@
         group.forEach(function (g, i) {
           var x = byIndex[i] || { type: "skip", why: "no answer for this thread" };
           if (g.entry.force) x.type = g.entry.force;
+          var before = R.seenGet(seen, g.entry.thread.id);
+          ctx.replay = !!(before && before.s === R.signature(g.entry.thread) && /^contact /.test(before.r || ""));
           var note = R.applyThread(data, g.entry.thread, x, ctx);
+          ctx.replay = false;
           markSeen(g.entry.thread, note);
           counts.read += 1;
           if (/^contact /.test(note)) counts.tracked += 1;
@@ -653,6 +656,145 @@
         await store.setMeta(meta);
       }
       return saved[0];
+    } finally {
+      Engine.busy = false;
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // Applying what a desktop sync saved
+  // ------------------------------------------------------------------
+
+  // A sync run from the Claude desktop app fetches the mail on the person's
+  // computer, has Claude read it there, and saves the threads with their
+  // readings in the tracker's inbox. This applies them with the same rules
+  // as the page's own sync. No Gmail and no Claude call is made here.
+  Engine.applyInbox = async function (options) {
+    options = options || {};
+    if (Engine.busy) throw stop("A sync is already running.");
+    if (!store.canSave) return { ok: true, empty: true };
+    Engine.busy = true;
+    var log = options.onProgress || function () {};
+    var today = store.todayIso();
+    var counts = { listed: 0, fresh: 0, sorted: 0, read: 0, tracked: 0, skipped: 0, asked: 0, other: 0, drafts: 0, claude_calls: 0, left: 0 };
+    try {
+      var docs = await store.readInbox();
+      if (!docs.length) return { ok: true, empty: true };
+      log("Applying what your computer saved");
+      if (store.state === "examples") store.leaveExamples();
+      var loaded = await Promise.all([store.getMeta(), store.readList("contacts"), store.readList("todos"), store.readList("other"), store.readList("questions"), store.readSeen()]);
+      if (loaded.slice(0, 5).some(function (part) { return part.confirmed === false; })) {
+        throw stop("Your saved data could not be reached. Reload the page to apply the new mail.");
+      }
+      var meta = loaded[0].meta || R.newMeta(today);
+      ["my_addresses", "not_recruiting", "draft_preferences"].forEach(function (key) { if (!Array.isArray(meta[key])) meta[key] = []; });
+      var data = { contacts: loaded[1].rows, todos: loaded[2].rows, other: loaded[3].rows, questions: loaded[4].rows };
+      var seen = loaded[5];
+      var dirtySeen = {};
+      var ctx = R.newContext(today, meta);
+      R.resolveAnswers(data, ctx);
+
+      async function flush() {
+        var lists = ["contacts", "todos", "other", "questions"];
+        for (var i = 0; i < lists.length; i++) {
+          var records = Object.keys(ctx.changed[lists[i]]).map(function (id) { return ctx.changed[lists[i]][id]; });
+          if (records.length) await store.writeRecords(lists[i], records);
+          ctx.changed[lists[i]] = {};
+        }
+        var buckets = Object.keys(dirtySeen);
+        for (var b = 0; b < buckets.length; b++) await store.writeSeenBucket(seen[buckets[b]]);
+        dirtySeen = {};
+      }
+      function parse(raw, account) {
+        try { return R.readMailFile({ threads: [raw], account: account }, ctx.isMine).threads[0] || null; }
+        catch (e) { return null; }
+      }
+      function markSeen(thread, note) {
+        var last = thread.messages[thread.messages.length - 1];
+        R.seenSet(seen, thread.id, { s: R.signature(thread), r: U.oneLine(note, 80), d: last ? last.day : today }, dirtySeen);
+      }
+
+      for (var d = 0; d < docs.length; d++) {
+        var doc = docs[d];
+        if (doc.account) { ctx.addMine(doc.account); meta.account = U.normEmail(doc.account); }
+        if (doc.my_name && !meta.my_name) meta.my_name = U.oneLine(doc.my_name, 80);
+        ctx.myName = meta.my_name || null;
+
+        (Array.isArray(doc.items) ? doc.items : []).forEach(function (item) {
+          var thread = item && item.thread ? parse(item.thread, doc.account) : null;
+          if (!thread || !thread.messages.length) return;
+          var x = item.reading && typeof item.reading === "object" ? item.reading : { type: "skip", why: "no reading" };
+          if (item.force) x.type = item.force;
+          var before = R.seenGet(seen, thread.id);
+          ctx.replay = !!(before && before.s === R.signature(thread) && /^contact /.test(before.r || ""));
+          var note = R.applyThread(data, thread, x, ctx);
+          ctx.replay = false;
+          markSeen(thread, note);
+          counts.fresh += 1;
+          counts.read += 1;
+          if (/^contact /.test(note)) counts.tracked += 1;
+          else if (/^other todo/.test(note)) counts.other += 1;
+          else if (/^asked/.test(note)) counts.asked += 1;
+          else counts.skipped += 1;
+          if (item.question) {
+            data.questions.forEach(function (q) { if (q.id === item.question && q.status === "open") R.resolveQuestion(q, note, ctx); });
+          }
+        });
+
+        (Array.isArray(doc.asks) ? doc.asks : []).forEach(function (ask) {
+          var thread = ask && ask.thread ? parse(ask.thread, doc.account) : null;
+          if (!thread || !thread.messages.length) return;
+          R.applyThread(data, thread, { type: "ask", why: ask.why }, ctx);
+          markSeen(thread, "asked");
+          counts.fresh += 1;
+          counts.asked += 1;
+        });
+
+        (Array.isArray(doc.skips) ? doc.skips : []).forEach(function (skip) {
+          if (!Array.isArray(skip) || !skip[0]) return;
+          var when = Date.parse(String(skip[2] || ""));
+          var day = isNaN(when) ? today : U.isoOf(new Date(when));
+          R.seenSet(seen, String(skip[0]), { s: (Number(skip[1]) || 0) + "|" + (isNaN(when) ? 0 : when), r: "skipped: " + U.oneLine(skip[3], 50), d: day }, dirtySeen);
+          counts.fresh += 1;
+          counts.skipped += 1;
+        });
+
+        (Array.isArray(doc.drafts) ? doc.drafts : []).forEach(function (row) {
+          var draft = row && U.clean(row.draft, 4000);
+          if (!draft) return;
+          data.contacts.forEach(function (c) {
+            if (c.id !== row.contact_id || c.stage === "closed") return;
+            c.draft_reply = draft;
+            if (c.draft_request) {
+              var asked = U.oneLine(c.draft_request.instructions, 300);
+              U.addHistory(c, today, "Draft rewritten on request: " + asked);
+              if (asked) ctx.preferences.push(asked);
+              c.draft_request = null;
+            }
+            U.touch(ctx, "contacts", c);
+            counts.drafts += 1;
+          });
+        });
+
+        ctx.preferences.forEach(function (p) { if (meta.draft_preferences.indexOf(p) === -1) meta.draft_preferences.push(p); });
+        ctx.preferences = [];
+        await flush();
+        await store.deleteInboxDoc(doc.id);
+      }
+
+      // Time moving on: follow-ups that came due, calls that passed.
+      R.dailyPass(data, ctx);
+      R.seenPrune(seen, today, dirtySeen);
+      await flush();
+      counts.listed = counts.fresh;
+      meta.source = "desktop";
+      meta.last_sync = today;
+      meta.updated_at = today;
+      meta.last_summary = { date: today, counts: counts, lists: ctx.summary, source: "desktop", note: null };
+      await store.setMeta(meta);
+      return { ok: true, counts: counts, lists: ctx.summary, source: "desktop" };
+    } catch (err) {
+      throw err && err.userFacing ? err : stop("The new mail from your computer could not be applied: " + (err && err.message ? err.message : String(err)));
     } finally {
       Engine.busy = false;
     }

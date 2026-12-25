@@ -563,6 +563,10 @@
       if (!contact.kind) contact.kind = isMailboxAddress(contact.email, contact.name) ? "mailbox" : "person";
     }
     var isMailbox = contact.kind === "mailbox";
+    // A thread with no new message since it was last applied (read again for
+    // a rewrite, or applied twice) refreshes the record without a second
+    // history line or a second mention in the summary.
+    var replay = ctx.replay === true && !isNew;
     var gist = oneLine(x.gist, 140) || (last.isMe ? "You wrote" : "They wrote");
     var theirLast = lastWhere(msgs, function (m) { return !m.isMe; });
     var myLast = lastWhere(msgs, function (m) { return m.isMe; });
@@ -616,7 +620,7 @@
       }
     }
     if (!events.length) events = [gist];
-    events.forEach(function (event) { addHistory(contact, last.day, event); });
+    if (!replay) events.forEach(function (event) { addHistory(contact, last.day, event); });
 
     contact.last_message = {
       date: last.day,
@@ -678,7 +682,7 @@
           if (t.due !== contact.respond_on) { t.due = contact.respond_on; touch(ctx, "todos", t); }
         });
       }
-      if (!last.isMe) ctx.summary.who_wrote.push({ who: label(contact), what: gist });
+      if (!last.isMe && !replay) ctx.summary.who_wrote.push({ who: label(contact), what: gist });
     }
 
     // A rewrite the owner asked for is fulfilled by the draft just written.
@@ -735,7 +739,7 @@
       }
       contact.next_action = todo.title;
       contact.next_action_date = todo.due || null;
-      ctx.summary.company_mail.push({ who: label(contact), what: gist, todo: todo.title });
+      if (ctx.replay !== true) ctx.summary.company_mail.push({ who: label(contact), what: gist, todo: todo.title });
       return;
     }
     // The owner wrote to the mailbox.

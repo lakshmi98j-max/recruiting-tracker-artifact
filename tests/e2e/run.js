@@ -94,18 +94,26 @@ async function syncNow(page) {
   await page.click("#sync-title");
   assert.ok(await page.isHidden("#days-info-tip"), "a click elsewhere closes it");
 
-  say("the mail file is a fallback behind a link, not a step on the way");
+  say("the other routes are behind a link, not a step on the way");
   assert.ok(await page.isChecked("#source-connector"));
   assert.equal((await page.textContent("#sync-alt")).trim(), "My Claude account cannot use connectors");
   await page.click("#sync-alt");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Check for new mail");
+  assert.ok(await page.isVisible("#sync-desktop-row"), "the desktop app route comes first");
+  assert.match(await page.textContent("#sync-desktop-row"), /type \/sync in that session/);
+  assert.ok(await page.isHidden("#sync-file-row"));
+  await page.click("#sync-use-file");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
   assert.ok(await page.isVisible("#sync-file-row"));
   assert.match(await page.textContent("#sync-file-row"), /Nothing has been read yet/);
   assert.match(await page.textContent("#sync-file-row"), /The page cannot do these steps for you/);
-  assert.equal(await page.$$eval("#sync-file-row ol li", (items) => items.length), 3, "the fallback is spelled out as three steps");
+  assert.equal(await page.$$eval("#sync-file-row ol li", (items) => items.length), 3, "the by-hand route is spelled out as three steps");
+  await page.click("#sync-use-desktop");
+  assert.ok(await page.isVisible("#sync-desktop-row"));
   await page.click("#sync-alt");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Connect my Gmail");
   assert.ok(await page.isHidden("#sync-file-row"));
+  assert.ok(await page.isHidden("#sync-desktop-row"));
   assert.equal(await claudeCalls(page), 0, "nothing was read or asked yet");
   assert.deepEqual(await gmailCalls(page), []);
 
@@ -286,13 +294,20 @@ async function syncNow(page) {
   await context.close();
 
   // ------------------------------------------------------------------
-  say("no Gmail connector: the page says so and offers the mail file");
+  say("no Gmail connector: the page says so and offers the desktop app, then the mail file");
   ({ context, page } = await open(browser, { noConnector: true }));
   await page.waitForFunction(() => document.querySelector("#source-connector").disabled);
-  assert.ok(await page.isChecked("#source-file"));
+  assert.ok(await page.isChecked("#source-desktop"));
   assert.match(await detail(page), /no Gmail connector for this page/);
-  assert.ok(await page.isVisible("#sync-file-row"));
+  assert.match(await detail(page), /Claude desktop app/);
+  assert.ok(await page.isVisible("#sync-desktop-row"));
   assert.ok(await page.isHidden("#sync-alt"), "no link back to a connector that is not there");
+  assert.equal((await page.textContent("#sync-connect")).trim(), "Check for new mail");
+  await page.click("#sync-connect");
+  await cardState(page, "ask");
+  assert.match(await title(page), /Nothing new from your computer/);
+  assert.ok(await page.isVisible("#sync-connect"), "the button is still there to check again");
+  await page.click("#sync-use-file");
   assert.equal((await page.textContent("#sync-connect")).trim(), "Read my mail file");
   await page.click("#sync-connect");
   await cardState(page, "ask");

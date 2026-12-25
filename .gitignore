@@ -12,3 +12,7 @@ __pycache__/
 *.py[cod]
 .DS_Store
 node_modules/
+
+# Scratch files of a desktop sync, and personal Claude Code settings
+work/
+.claude/settings.local.json

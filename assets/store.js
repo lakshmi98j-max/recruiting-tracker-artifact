@@ -255,12 +255,27 @@
     return once(function () { return db.doc(listPath("seen") + "/" + id).delete(); }).catch(fail);
   };
 
+  // What a sync from the Claude desktop app saved for the page to apply:
+  // documents under the viewer's private area, oldest run first.
+  store.readInbox = function () {
+    if (!db) return Promise.resolve([]);
+    return readCollection(listPath("inbox")).then(function (result) {
+      return result.rows.filter(function (row) { return row && row.id; })
+        .sort(function (a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); });
+    });
+  };
+
+  store.deleteInboxDoc = function (id) {
+    if (!db) return Promise.resolve();
+    return once(function () { return db.doc(listPath("inbox") + "/" + id).delete(); }).catch(fail);
+  };
+
   // Remove everything this viewer saved. Used by "Delete my tracker data".
   store.deleteAll = function () {
     if (!db) return Promise.resolve(0);
     var removed = 0;
     var chain = Promise.resolve();
-    LISTS.concat(["seen"]).forEach(function (name) {
+    LISTS.concat(["seen", "inbox"]).forEach(function (name) {
       chain = chain.then(function () {
         return once(function () { return db.collection(listPath(name)).limit(1000).get(); });
       }).then(function (snap) {
